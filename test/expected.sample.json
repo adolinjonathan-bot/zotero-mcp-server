@@ -1,0 +1,35 @@
+{
+  "_comment": "Reference result for fixtures.sample.json. Regenerate deliberately, never to silence a failure.",
+  "matched": [
+    {
+      "filename": "1-s2.0-S0000000000.pdf",
+      "itemKey": "AAAA1111",
+      "score": 1,
+      "reason": "DOI exact (10.1000/abc123)"
+    },
+    {
+      "filename": "survey-platform-labour-FINAL-v3.pdf",
+      "itemKey": "BBBB2222",
+      "score": 0.99,
+      "reason": "full title found in PDF text + year 2022, author Osei"
+    },
+    {
+      "filename": "NDSF-final-web.pdf",
+      "itemKey": "CCCC3333",
+      "score": 0.99,
+      "reason": "full title found in PDF text + year 2024, author Ministry of Education"
+    },
+    {
+      "filename": "2403.01234v2.pdf",
+      "itemKey": "DDDD4444",
+      "score": 0.95,
+      "reason": "arXiv id (2403.01234)"
+    },
+    {
+      "filename": "Youth entrepreneurship and mobile money adoption.pdf",
+      "itemKey": "EEEE5555",
+      "score": 0.9,
+      "reason": "title ~100% (filename)"
+    }
+  ]
+}

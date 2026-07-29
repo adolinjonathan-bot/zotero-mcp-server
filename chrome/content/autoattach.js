@@ -300,6 +300,11 @@ Zotero.AutoAttach = {
 		sig._normHead = this.norm(sig._head);
 		sig._header = this.headerTitle(sig.text);
 		sig._titles = this.titleCandidates(sig);
+		// Normalised the same way as the reference fields it is compared against,
+		// so "2403.01234" can match a URL flattened to "...240301234".
+		sig._arxivFlat = sig.arxiv
+			? this.norm(sig.arxiv.split("v")[0]).replace(/ /g, "")
+			: "";
 		sig._prepared = true;
 		return sig;
 	},
@@ -323,7 +328,7 @@ Zotero.AutoAttach = {
 		if (sig.doi && cand._normDOI && cand._normDOI === sig.doi) {
 			return { score: 1.0, reason: "DOI exact (" + sig.doi + ")" };
 		}
-		if (sig.arxiv && cand._flatRef.includes(sig.arxiv.split("v")[0])) {
+		if (sig._arxivFlat && cand._flatRef.includes(sig._arxivFlat)) {
 			return { score: 0.95, reason: "arXiv id (" + sig.arxiv + ")" };
 		}
 		if (cand._normDOI && sig._flatText.includes(cand._normDOI)) {

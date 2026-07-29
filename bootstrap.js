@@ -25,7 +25,7 @@ async function startup({ id, version, rootURI }, reason) {
 	Zotero.AutoAttach.addToAllWindows();
 
 	Zotero.PreferencePanes.register({
-		pluginID: "autoattach@zotero-plugin",
+		pluginID: "autoattach@adolinjonathan-bot.github.io",
 		src: rootURI + "chrome/content/preferences.xhtml",
 		scripts: [rootURI + "chrome/content/preferences.js"],
 		label: "AutoAttach",

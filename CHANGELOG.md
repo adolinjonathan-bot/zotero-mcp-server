@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: arXiv ID matching never fired. The ID kept its dot (`2403.01234`) while
+  the item URL it was compared against was flattened to `…240301234`, so the
+  check could not succeed. Both sides are now normalised the same way.
+- Added a synthetic test fixture and CI, covering one scoring branch per entry.
+
 ## 0.1.0
 
 First release.

@@ -96,6 +96,12 @@ node scripts/build.mjs
 Produces `build/autoattach-<version>.xpi` and `build/update.json`. No
 dependencies.
 
+To install a local build: Zotero → **Tools → Plugins** → gear → **Install Plugin
+From File…** → pick `build/autoattach-0.1.0.xpi`. To see what it is doing, turn
+on **Help → Debug Output Logging → Enable**, then **View Output**; every message
+is prefixed `AutoAttach:`. Errors also land in **Tools → Developer → Error
+Console**.
+
 ### Verifying the matcher
 
 `test/verify-scoring.mjs` loads the matcher outside Zotero, with the platform
@@ -103,12 +109,17 @@ globals stubbed, and runs it over a fixture of real PDF text plus real library
 metadata — optionally diffing the result against a reference plan.
 
 ```bash
-node test/verify-scoring.mjs test/fixtures.json [reference-plan.json]
+node test/verify-scoring.mjs test/fixtures.sample.json test/expected.sample.json
 ```
 
-The fixture format is `{ candidates: [...], sigs: [...] }`; see the top of the
-script. Fixtures are generated from your own library and contain document text,
-so they are gitignored — generate your own rather than committing one.
+`fixtures.sample.json` is synthetic — invented items and document text — and
+exercises one scoring branch per entry: DOI, arXiv ID, title-in-body, filename,
+and one document that should match nothing. CI runs it on every push. It is what
+caught the arXiv comparison bug in 0.1.0.
+
+You can also point the script at a fixture built from your own library, in the
+same `{ candidates: [...], sigs: [...] }` shape. Those contain real document
+text, so `test/fixtures.local.json` is gitignored — keep it that way.
 
 To release: bump `version` in `manifest.json`, then push a matching tag
 (`v0.1.0`). CI builds the XPI, publishes the release, and refreshes the

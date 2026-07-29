@@ -2,6 +2,10 @@ node_modules/
 
 # Build output - users run `npm run build` after cloning.
 dist/
+build/
+
+# Built Zotero plugins are release assets, not source. See plugins/README.md.
+*.xpi
 
 # Never commit credentials.
 .env

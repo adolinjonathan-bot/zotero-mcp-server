@@ -1,0 +1,133 @@
+# Zotero MCP Server
+
+Gives Claude read and write access to your Zotero library: search items, read notes and attachments, browse collections, and create/update/delete items, notes, and collections.
+
+Talks to the Zotero Web API (`api.zotero.org`), so it works with your synced online library from any machine - it does not need the Zotero desktop app running.
+
+Requires **Node.js 18 or newer** (uses the built-in `fetch`).
+
+> **Writes are live.** This server can create, edit and delete items in a real Zotero
+> library, and Zotero syncs, so changes reach every device signed into the account.
+> Deletions go to the Zotero trash by default and are recoverable, but if you only
+> want Claude to read your library, create an API key **without** write access - the
+> six write tools will then fail cleanly with a 403 and nothing can be modified.
+
+## 1. Get your Zotero API credentials
+
+1. Go to https://www.zotero.org/settings/keys
+2. Click **Create new private key**
+3. Tick **Allow library access**, and tick **Allow write access** if you want Claude to create/edit items (needed for this server)
+4. Save the key somewhere safe - Zotero only shows it once
+5. On the same page, note your **user ID** (a number), shown near the top
+
+For a shared group library instead of your personal one, use the group's numeric ID (visible in the group's URL on zotero.org) and set `ZOTERO_LIBRARY_TYPE=group`.
+
+## 2. Build the server
+
+```bash
+npm install
+npm run build
+```
+
+This produces `dist/index.js`.
+
+## 3. Configure Claude to use it
+
+Add to your MCP client config (e.g. Claude Desktop's `claude_desktop_config.json`, or Claude Code's `.mcp.json` / top-level `mcpServers` in `~/.claude.json`):
+
+```json
+{
+  "mcpServers": {
+    "zotero": {
+      "command": "node",
+      "args": ["/absolute/path/to/zotero-mcp-server/dist/index.js"],
+      "env": {
+        "ZOTERO_API_KEY": "your-api-key-here",
+        "ZOTERO_LIBRARY_ID": "your-numeric-user-id",
+        "ZOTERO_LIBRARY_TYPE": "user"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop/Claude Code after saving. Ask Claude something like "search my Zotero library for items on AI and youth mentorship" to confirm it's connected.
+
+## 4. Verify it works
+
+```bash
+npm run verify        # protocol + error handling; no credentials needed
+npm run verify:live   # also queries the real library, using the ZOTERO_* env vars
+```
+
+`verify` launches the server over stdio exactly as an MCP client does, completes the
+handshake, checks all 12 tools are exposed with valid schemas, and confirms that a
+missing API key produces a readable error rather than a crash. `verify:live` additionally
+lists tags and collections and runs both a text search and a filter-only search.
+
+Troubleshooting:
+
+| Symptom | Cause |
+| --- | --- |
+| `Missing ZOTERO_API_KEY` | The key isn't reaching the server process - check the `env` block in your MCP config. |
+| `403 ... Invalid key` | Key is wrong, revoked, or lacks library access. |
+| `403` on writes only | The key was created without **Allow write access**. |
+| `400 ... Bad Request` | Key is malformed - re-copy it; it should be 24 letters and digits. |
+| `429` | Zotero rate limit; wait and retry. |
+
+## Tools provided
+
+**Read**
+- `zotero_search_items` - full-text/title/creator search, with type/tag/collection filters
+- `zotero_get_item` - fetch one item's full metadata
+- `zotero_get_item_children` - list an item's attachments and notes
+- `zotero_list_collections` - list top-level or nested collections
+- `zotero_get_collection_items` - list items filed under a collection
+- `zotero_list_tags` - list/search tags in use
+
+**Write**
+- `zotero_create_item` - add a new reference
+- `zotero_update_item` - partially edit an existing item (version-checked)
+- `zotero_delete_item` - delete an item (version-checked)
+- `zotero_create_note` - add a standalone or child note
+- `zotero_create_collection` - add a new collection/folder
+- `zotero_add_items_to_collection` - file existing items into a collection
+
+## Notes
+
+- Update and delete require the item's current `version` (returned by `zotero_get_item`/`zotero_search_items`) so Claude can't silently clobber a change made elsewhere since it last read the item.
+- `zotero_update_item` replaces array fields (`tags`, `collections`) wholesale rather than merging - fetch the item first if you want to append rather than overwrite.
+- `zotero_delete_item` moves items to the Zotero trash by default (recoverable), by flagging them as deleted the way the desktop client does. Passing `permanent: true` uses the API's `DELETE` endpoint instead, which bypasses the trash and is irreversible.
+- **The library is synced.** Any create, update, or delete made here propagates to zotero.org and down to the desktop app on its next sync. There is no "web only" change.
+- This server does not download or extract PDF file contents; it works with Zotero's bibliographic metadata, notes, and full-text search index.
+- `zotero_search_items` takes an optional `query`. Omit it to browse by `item_type`, `tag`, or `collection_key` alone (e.g. every item tagged "AI literacy").
+- The API key is sent in Zotero's own `Zotero-API-Key` header, and is whitespace-trimmed, so a key pasted with a stray space still gives a clear "Invalid key" error rather than an opaque HTTP 400.
+
+## Optional helper scripts (Windows + Claude Code)
+
+Convenience only - the server does not need them, and they are safe to delete.
+
+| Script | What it does |
+| --- | --- |
+| `set-api-key.ps1` | Prompts for your API key (masked), validates it against the Zotero API *before* saving, reports whether the key has write access, then writes it into the `zotero` entry of `~/.claude.json` with a backup. |
+| `write-key.mjs` | Does the config write for the script above. Node is used rather than PowerShell because Windows PowerShell 5.1 writes a UTF-8 BOM that would make `~/.claude.json` unparseable. |
+| `npm run verify:configured` | Runs the live check using the credentials already in `~/.claude.json`, so the key never has to be typed or exported. |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File set-api-key.ps1
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `npm run build && npm run verify`
+before opening a PR; `verify` needs no credentials and guards the tool schemas
+against regressions.
+
+## Licence
+
+MIT - see [LICENSE](LICENSE).
+
+## Credits
+
+Initial implementation generated with Claude, then debugged, hardened and
+tested against a live 290-item research library.

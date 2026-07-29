@@ -1,0 +1,16 @@
+node_modules/
+
+# Build output - users run `npm run build` after cloning.
+dist/
+
+# Never commit credentials.
+.env
+*.local
+.claude.json
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+*.log

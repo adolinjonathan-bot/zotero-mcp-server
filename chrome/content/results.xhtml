@@ -1,87 +1,38 @@
 <?xml version="1.0"?>
 <?xml-stylesheet href="chrome://global/skin/global.css" type="text/css"?>
+<?xml-stylesheet href="chrome://autoattach/content/results.css" type="text/css"?>
 <window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
         xmlns:html="http://www.w3.org/1999/xhtml"
         title="AutoAttach — review matches"
         onload="AutoAttachResults.load()"
-        onclose="AutoAttachResults.cancel()"
         persist="width height screenX screenY">
   <script src="chrome://autoattach/content/results.js"/>
 
   <!--
-    The whole body is one HTML flex column sized to the viewport. HTML tables
-    laid out inside a XUL box stretch their rows to fill the container, which
-    is what made every row enormous and pushed the buttons off-screen; div rows
-    in an explicitly sized column avoid the interaction entirely.
+    XUL skeleton with XUL buttons throughout: an html:div placed directly under
+    <window> collapses, and inline onclick handlers on HTML elements can be
+    refused by the chrome CSP. Only the scrolling list is HTML, because XUL
+    listboxes cannot show two lines of text per row.
   -->
-  <html:div id="aa-root">
-    <html:style><![CDATA[
-      #aa-root {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-        box-sizing: border-box;
-        padding: 12px 14px 14px;
-        font: message-box;
-        font-size: 13px;
-      }
-      #aa-summary { font-weight: 600; margin-bottom: 2px; }
-      #aa-sub { opacity: .7; font-size: 12px; margin-bottom: 10px; }
-      #aa-tools { display: flex; gap: 8px; margin-bottom: 8px; flex: 0 0 auto; }
-      #aa-scroll {
-        flex: 1 1 auto;
-        min-height: 0;              /* required, or the column never scrolls */
-        overflow-y: auto;
-        overflow-x: hidden;
-        border: 1px solid rgba(128,128,128,.4);
-        border-radius: 5px;
-        background: Field;
-        color: FieldText;
-      }
-      .aa-row {
-        display: grid;
-        grid-template-columns: 30px 46px 1fr 1fr;
-        align-items: start;
-        gap: 10px;
-        padding: 8px 10px;
-        border-bottom: 1px solid rgba(128,128,128,.2);
-      }
-      .aa-row:last-child { border-bottom: none; }
-      .aa-row:hover { background: rgba(125,145,255,.10); }
-      .aa-row.review { background: rgba(230,160,30,.10); }
-      .aa-row.review:hover { background: rgba(230,160,30,.18); }
-      .aa-score { font-variant-numeric: tabular-nums; font-weight: 600; }
-      .aa-row.review .aa-score { opacity: .8; }
-      .aa-main { overflow-wrap: anywhere; }
-      .aa-sub { opacity: .62; font-size: 11px; margin-top: 2px;
-                overflow-wrap: anywhere; }
-      #aa-foot {
-        flex: 0 0 auto;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      #aa-count { opacity: .7; font-size: 12px; margin-right: auto; }
-      #aa-foot button { min-width: 96px; padding: 5px 14px; font: inherit; }
-      #aa-ok { font-weight: 600; }
-    ]]></html:style>
+  <vbox id="aa-root" flex="1">
+    <description id="aa-summary"/>
+    <description id="aa-sub"/>
 
-    <html:div id="aa-summary"></html:div>
-    <html:div id="aa-sub"></html:div>
+    <hbox id="aa-tools">
+      <button label="Select all" oncommand="AutoAttachResults.setAll(true)"/>
+      <button label="Select none" oncommand="AutoAttachResults.setAll(false)"/>
+      <button label="High confidence only"
+              oncommand="AutoAttachResults.selectAuto()"/>
+    </hbox>
 
-    <html:div id="aa-tools">
-      <html:button onclick="AutoAttachResults.setAll(true)">Select all</html:button>
-      <html:button onclick="AutoAttachResults.setAll(false)">Select none</html:button>
-      <html:button onclick="AutoAttachResults.selectAuto()">High confidence only</html:button>
-    </html:div>
+    <html:div id="aa-scroll"/>
 
-    <html:div id="aa-scroll"></html:div>
-
-    <html:div id="aa-foot">
-      <html:span id="aa-count"></html:span>
-      <html:button onclick="AutoAttachResults.cancel()">Cancel</html:button>
-      <html:button id="aa-ok" onclick="AutoAttachResults.accept()">Attach</html:button>
-    </html:div>
-  </html:div>
+    <hbox id="aa-foot" align="center">
+      <label id="aa-count"/>
+      <spacer flex="1"/>
+      <button label="Cancel" oncommand="AutoAttachResults.cancel()"/>
+      <button id="aa-ok" default="true" label="Attach"
+              oncommand="AutoAttachResults.accept()"/>
+    </hbox>
+  </vbox>
 </window>

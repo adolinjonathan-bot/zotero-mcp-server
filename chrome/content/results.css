@@ -1,0 +1,51 @@
+/*
+ * Loaded via <?xml-stylesheet?> rather than an inline <style> element, which
+ * the chrome CSP can reject.
+ */
+
+#aa-root {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  min-width: 700px;
+}
+
+#aa-summary { font-weight: 600; }
+#aa-sub { opacity: .7; font-size: 12px; margin-bottom: 8px; }
+
+#aa-tools { margin-bottom: 8px; }
+
+#aa-scroll {
+  flex: 1 1 auto;
+  min-height: 0;                /* without this a flex column never scrolls */
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid rgba(128, 128, 128, .4);
+  border-radius: 5px;
+  background: Field;
+  color: FieldText;
+}
+
+.aa-row {
+  display: grid;
+  grid-template-columns: 28px 44px 1fr 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, .2);
+  font-size: 13px;
+}
+
+.aa-row:last-child { border-bottom: none; }
+.aa-row:hover { background: rgba(125, 145, 255, .10); }
+.aa-row.review { background: rgba(230, 160, 30, .10); }
+.aa-row.review:hover { background: rgba(230, 160, 30, .18); }
+
+.aa-score { font-weight: 600; font-variant-numeric: tabular-nums; }
+.aa-row.review .aa-score { opacity: .8; }
+
+.aa-main { overflow-wrap: anywhere; }
+.aa-sub { opacity: .62; font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+
+#aa-foot { margin-top: 12px; }
+#aa-count { opacity: .7; font-size: 12px; }

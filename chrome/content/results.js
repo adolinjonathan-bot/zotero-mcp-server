@@ -12,6 +12,18 @@ var AutoAttachResults = {
 	},
 
 	load() {
+		try {
+			this.build();
+		}
+		catch (e) {
+			// A dialog that renders empty tells the user nothing; surface it.
+			const box = document.getElementById("aa-sub");
+			if (box) box.textContent = "AutoAttach failed to draw this list: " + e;
+			Zotero.logError(e);
+		}
+	},
+
+	build() {
 		this.args = window.arguments[0];
 		const { plan, totals } = this.args;
 		const auto = plan.filter(r => r.auto).length;
@@ -97,10 +109,12 @@ var AutoAttachResults = {
 	updateButton() {
 		const n = this.args.plan.filter(r => r.checked).length;
 		const btn = document.getElementById("aa-ok");
-		btn.textContent = n ? "Attach " + n : "Attach";
-		btn.disabled = !n;
-		document.getElementById("aa-count").textContent =
-			n + " of " + this.args.plan.length + " selected";
+		// XUL buttons take their caption from the label attribute, not textContent.
+		btn.setAttribute("label", n ? "Attach " + n : "Attach");
+		if (n) btn.removeAttribute("disabled");
+		else btn.setAttribute("disabled", "true");
+		document.getElementById("aa-count").setAttribute("value",
+			n + " of " + this.args.plan.length + " selected");
 	},
 
 	accept() {

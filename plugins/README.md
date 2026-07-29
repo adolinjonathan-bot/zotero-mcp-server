@@ -27,19 +27,39 @@ script that emits the `.xpi` into its own `build/` output.
 ## Cutting a release
 
 Releases are driven entirely by tags. Bump `version` in the plugin's
-`manifest.json`, commit, then push a matching `v*` tag:
+`manifest.json`, commit, then push a tag **prefixed with the plugin name**:
 
 ```bash
-git tag v0.2.2 && git push origin v0.2.2
+git tag pdf-file-attacher-v0.2.2 && git push origin pdf-file-attacher-v0.2.2
 ```
 
-`.github/workflows/plugin-pdf-file-attacher.yml` then refuses the tag if it
-disagrees with `manifest.json`, builds the `.xpi`, and publishes two releases:
+### Why tags are prefixed
 
-- **`v0.2.2`** — carries the `.xpi` users download.
-- **`release`** — a permanent tag carrying only `update.json`, overwritten on
-  every version. Zotero polls that one stable URL to offer in-app updates, which
-  is why it must never be deleted.
+This repository publishes more than one product — the MCP server and each plugin
+— into a **single** releases list and a single tag namespace. GitHub has no
+per-directory release stream. A bare `v0.2.2` is therefore indistinguishable
+from a release of the MCP server, and sitting next to `v1.0.0` it reads as
+though the whole toolkit went *backwards*.
+
+Every releasable thing here owns a prefix, and every release title names its
+product, so the list stays legible as it grows.
+
+### What the workflow publishes
+
+`.github/workflows/plugin-pdf-file-attacher.yml` refuses the tag if it disagrees
+with `manifest.json`, runs the checks, builds the `.xpi`, then publishes two
+releases:
+
+- **`pdf-file-attacher-v0.2.2`**, titled *AutoAttach (Zotero plugin) 0.2.2* —
+  carries the `.xpi` users download.
+- **`pdf-file-attacher-update`** — a permanent tag carrying only `update.json`,
+  overwritten on every version. Zotero polls that one stable URL to offer in-app
+  updates, so it must never be deleted, and it must match `update_url` in
+  `manifest.json`.
+
+The tag prefix is defined once, in the plugin's `scripts/build.mjs`, which uses
+it to generate the `update_link` inside `update.json`. Change it there and the
+workflow and manifest must follow.
 
 Workflows live at the repository root, not inside the plugin directory: GitHub
 only reads `.github/workflows` from the root, so a workflow committed alongside

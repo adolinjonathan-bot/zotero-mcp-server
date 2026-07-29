@@ -131,6 +131,19 @@ const manifest = JSON.parse(
 const version = manifest.version;
 const addonID = manifest.applications.zotero.id;
 
+/*
+ * This plugin shares one repository - and therefore one tag namespace and one
+ * releases list - with the MCP server and anything else added later. A bare
+ * "v0.2.2" tag is indistinguishable from a release of any of them, and reads on
+ * the releases page as though the whole toolkit went backwards from 1.0.0.
+ *
+ * Every tag this plugin owns is therefore prefixed. UPDATE_TAG is a permanent
+ * tag carrying only update.json, overwritten on each version, because Zotero
+ * needs one URL that never moves; it must match manifest.json's update_url.
+ */
+const TAG_PREFIX = "pdf-file-attacher-v";
+const UPDATE_TAG = "pdf-file-attacher-update";
+
 const ownerArg = process.argv.indexOf("--owner");
 const repo = ownerArg > -1
 	? process.argv[ownerArg + 1]
@@ -167,7 +180,7 @@ fs.writeFileSync(path.join(build, "update.json"), JSON.stringify({
 			updates: [{
 				version,
 				update_link:
-					`https://github.com/${repo}/releases/download/v${version}/${xpiName}`,
+					`https://github.com/${repo}/releases/download/${TAG_PREFIX}${version}/${xpiName}`,
 				update_hash: `sha256:${sha}`,
 				// Carrying the range here means compatibility with a newly
 				// released Zotero can be widened by regenerating update.json
@@ -189,3 +202,4 @@ console.log(`built  build/${xpiName}  (${(bytes.length / 1024).toFixed(1)} KB, `
 	+ `${entries.length} files)`);
 console.log(`sha256 ${sha}`);
 console.log("wrote  build/update.json");
+console.log(`tag    ${TAG_PREFIX}${version}   (update.json goes on ${UPDATE_TAG})`);

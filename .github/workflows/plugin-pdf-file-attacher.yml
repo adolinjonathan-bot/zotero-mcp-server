@@ -14,7 +14,7 @@ name: pdf-file-attacher
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["pdf-file-attacher-v*"]
   pull_request:
     paths: ["plugins/pdf-file-attacher/**"]
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
 
   release:
     needs: check
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/pdf-file-attacher-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,29 +75,36 @@ jobs:
 
       - name: Check tag matches manifest version
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
+          TAG="${GITHUB_REF_NAME#pdf-file-attacher-v}"
           MAN=$(node -p "require('./manifest.json').version")
           if [ "$TAG" != "$MAN" ]; then
-            echo "::error::tag v$TAG does not match manifest.json version $MAN"
+            echo "::error::tag pdf-file-attacher-v$TAG does not match manifest.json version $MAN"
             exit 1
           fi
+          echo "PLUGIN_VERSION=$TAG" >> "$GITHUB_ENV"
 
       - name: Build XPI
         run: node scripts/build.mjs --owner "${{ github.repository }}"
 
       # softprops resolves paths from the workspace root, not working-directory.
+      #
+      # The title carries the product name because this repository publishes more
+      # than one thing into a single releases list, where a bare version number
+      # reads as a release of the whole toolkit.
       - name: Publish versioned release
         uses: softprops/action-gh-release@v2
         with:
+          name: "AutoAttach (Zotero plugin) ${{ env.PLUGIN_VERSION }}"
           files: plugins/pdf-file-attacher/build/autoattach-*.xpi
           generate_release_notes: true
 
       # Zotero polls one stable URL for the update manifest, so update.json lives
-      # on a permanent "release" tag that is overwritten on every version.
+      # on a permanent tag that is overwritten on every version. It must match
+      # update_url in manifest.json.
       - name: Publish update manifest
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: release
-          name: Update manifest
-          body: "Auto-update manifest for AutoAttach. Do not delete this release."
+          tag_name: pdf-file-attacher-update
+          name: "AutoAttach update manifest"
+          body: "Auto-update manifest for the AutoAttach Zotero plugin. Overwritten on every release. Do not delete."
           files: plugins/pdf-file-attacher/build/update.json

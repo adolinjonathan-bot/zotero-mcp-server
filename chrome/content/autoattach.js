@@ -380,15 +380,28 @@ Zotero.AutoAttach = {
 
 	// ---------------------------------------------------------- candidates ---
 
+	/*
+	 * A link-mode attachment is a bare URL: contentType says application/pdf
+	 * but there is no file behind it. Those items still need a PDF, so only
+	 * stored copies and linked files count as "already has one".
+	 *
+	 * Local file presence is deliberately not checked - with on-demand file
+	 * sync a stored PDF may simply not be downloaded yet, and treating that as
+	 * missing would attach a duplicate.
+	 */
+	async hasRealPdf(item) {
+		const LINKED_URL = Zotero.Attachments.LINK_MODE_LINKED_URL ?? 3;
+		const kids = await Zotero.Items.getAsync(item.getAttachments());
+		return kids.some(k => k.attachmentContentType === "application/pdf"
+			&& k.attachmentLinkMode !== LINKED_URL);
+	},
+
 	async buildCandidates(items) {
 		const skipWithPdf = this.getPref("skipItemsWithPdf");
 		const out = [];
 		for (const item of items) {
 			if (!item.isRegularItem()) continue;
-			if (skipWithPdf) {
-				const kids = await Zotero.Items.getAsync(item.getAttachments());
-				if (kids.some(k => k.attachmentContentType === "application/pdf")) continue;
-			}
+			if (skipWithPdf && await this.hasRealPdf(item)) continue;
 			const creators = item.getCreators();
 			out.push({
 				id: item.id,

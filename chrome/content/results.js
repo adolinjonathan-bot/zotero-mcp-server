@@ -13,6 +13,11 @@ var AutoAttachResults = {
 
 	load() {
 		try {
+			Zotero.debug("AutoAttach: results dialog document loaded");
+			// Lets the caller tell "user cancelled" apart from "never rendered".
+			if (window.arguments && window.arguments[0]) {
+				window.arguments[0].loaded = true;
+			}
 			this.build();
 		}
 		catch (e) {

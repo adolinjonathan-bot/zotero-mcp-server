@@ -471,8 +471,9 @@ Zotero.AutoAttach = {
 
 	async run(window, items) {
 		let dir = this.getPref("sourceFolder");
-		if (!dir || !(await IOUtils.exists(dir))) {
-			dir = await this.pickFolder(window);
+		const ask = this.getPref("askForFolder");
+		if (ask || !dir || !(await IOUtils.exists(dir))) {
+			dir = await this.pickFolder(window, dir);
 			if (!dir) return;
 			this.setPref("sourceFolder", dir);
 		}
@@ -605,7 +606,37 @@ Zotero.AutoAttach = {
 			`chrome,dialog,modal,centerscreen,resizable,width=${w},height=${h}`,
 			args
 		);
+
+		// If the document never ran its load handler the window came up empty,
+		// and the user has no way to act on the matches. Offer a plain prompt
+		// rather than silently discarding a completed scan.
+		if (!args.loaded) {
+			Zotero.debug("AutoAttach: review dialog failed to render");
+			return this.fallbackReview(window, plan);
+		}
 		return args.accepted;
+	},
+
+	fallbackReview(window, plan) {
+		const auto = plan.filter(r => r.auto);
+		const ps = Services.prompt;
+		const flags = ps.BUTTON_POS_0 * ps.BUTTON_TITLE_IS_STRING
+			+ ps.BUTTON_POS_1 * ps.BUTTON_TITLE_CANCEL;
+		const sample = auto.slice(0, 8)
+			.map(r => `  ${r.score.toFixed(2)}  ${r.itemTitle.slice(0, 58)}`)
+			.join("\n");
+		const rv = ps.confirmEx(window, "AutoAttach",
+			"The review window could not be displayed, but the scan finished.\n\n"
+			+ `${auto.length} high-confidence match`
+			+ `${auto.length === 1 ? "" : "es"} found`
+			+ (plan.length > auto.length
+				? `, plus ${plan.length - auto.length} lower-confidence `
+					+ "which will be skipped" : "")
+			+ ".\n\n" + sample
+			+ (auto.length > 8 ? `\n  … and ${auto.length - 8} more` : "")
+			+ "\n\nAttach the high-confidence matches now?",
+			flags, "Attach " + auto.length, null, null, null, {});
+		return rv === 0 ? auto : null;
 	},
 
 	async applyPlan(window, accepted, sigs) {
@@ -705,7 +736,7 @@ Zotero.AutoAttach = {
 
 	// ---------------------------------------------------------------- utils --
 
-	async pickFolder(window) {
+	async pickFolder(window, startDir) {
 		const nsIFilePicker = Components.interfaces.nsIFilePicker;
 		const fp = Components.classes["@mozilla.org/filepicker;1"]
 			.createInstance(nsIFilePicker);
@@ -716,6 +747,11 @@ Zotero.AutoAttach = {
 		}
 		catch (e) {
 			fp.init(window, title, nsIFilePicker.modeGetFolder);
+		}
+		// Open where they were last time rather than at some default root.
+		if (startDir) {
+			try { fp.displayDirectory = Zotero.File.pathToFile(startDir); }
+			catch (e) { /* folder gone - let the picker choose its own start */ }
 		}
 		const rv = await new Promise(resolve => fp.open(resolve));
 		if (rv !== nsIFilePicker.returnOK || !fp.file) return null;

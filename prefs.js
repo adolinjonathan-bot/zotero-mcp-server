@@ -1,5 +1,6 @@
 /* eslint-disable no-undef */
 pref("extensions.zotero.autoattach.sourceFolder", "");
+pref("extensions.zotero.autoattach.askForFolder", true);
 pref("extensions.zotero.autoattach.attachMode", "stored");
 pref("extensions.zotero.autoattach.renameAfterAttach", true);
 pref("extensions.zotero.autoattach.skipItemsWithPdf", true);

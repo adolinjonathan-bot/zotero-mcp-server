@@ -1,0 +1,18 @@
+# Normalise line endings so checkouts are consistent across Windows, macOS and Linux
+# and git stops warning about LF -> CRLF conversion on every commit.
+* text=auto eol=lf
+
+# Windows-native scripts must keep CRLF to run correctly.
+*.ps1   text eol=crlf
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
+
+# Binary files git must never try to convert.
+*.png   binary
+*.jpg   binary
+*.pdf   binary
+*.xpi   binary
+*.zip   binary
+
+# Keep generated lockfiles out of diffs and language statistics.
+package-lock.json  -diff linguist-generated=true

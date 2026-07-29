@@ -1,31 +1,17 @@
 {
-  "name": "zotero-mcp-server",
+  "name": "research-tools",
   "version": "1.0.0",
-  "description": "MCP server giving Claude read and write access to a Zotero library via the Zotero Web API",
+  "description": "Tools for reference management and systematic/scoping review workflows",
+  "private": true,
   "license": "MIT",
   "author": "Jonathan Adolin",
-  "keywords": ["mcp", "modelcontextprotocol", "zotero", "claude", "bibliography", "research", "reference-manager"],
-  "type": "module",
-  "main": "dist/index.js",
-  "bin": {
-    "zotero-mcp-server": "dist/index.js",
-    "zotero-cli": "dist/cli.js"
-  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "tsc --watch",
-    "verify": "node verify.mjs",
-    "verify:live": "node verify.mjs --live",
-    "cli": "node dist/cli.js"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "zod": "^3.24.1"
-  },
-  "devDependencies": {
-    "@types/node": "^22.10.2",
-    "typescript": "^5.7.2"
+    "build": "npm run build --workspaces --if-present",
+    "verify": "npm run verify --workspaces --if-present",
+    "clean": "npm exec --workspaces -- node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "engines": {
     "node": ">=18"

@@ -29,7 +29,21 @@ npm install
 npm run build
 ```
 
-This produces `dist/index.js`.
+Run both from the repository root - this is an npm workspace, so one `install`
+covers every package. The build produces `packages/zotero-mcp/dist/index.js`,
+which is the file your MCP client launches.
+
+Repository layout:
+
+```
+research-tools/
+├── package.json              # workspace root
+└── packages/
+    └── zotero-mcp/           # this server
+        ├── src/
+        ├── verify.mjs
+        └── package.json
+```
 
 ## 3. Point an MCP client at it
 
@@ -46,7 +60,7 @@ equivalent settings file):
   "mcpServers": {
     "zotero": {
       "command": "node",
-      "args": ["/absolute/path/to/zotero-mcp-server/dist/index.js"],
+      "args": ["/absolute/path/to/research-tools/packages/zotero-mcp/dist/index.js"],
       "env": {
         "ZOTERO_API_KEY": "your-api-key-here",
         "ZOTERO_LIBRARY_ID": "your-numeric-user-id",
@@ -57,8 +71,9 @@ equivalent settings file):
 }
 ```
 
-Use an absolute path to `dist/index.js`. On Windows either escape the backslashes
-(`C:\\path\\to\\dist\\index.js`) or use forward slashes.
+Use an absolute path. On Windows, forward slashes are simplest
+(`C:/path/to/research-tools/packages/zotero-mcp/dist/index.js`); backslashes work
+too but must be escaped as `\\`.
 
 Restart the client fully after saving, then ask it something like "search my Zotero
 library for items on AI and youth mentorship" to confirm the connection.
@@ -123,19 +138,19 @@ Read-only - nothing here can modify a library.
 export ZOTERO_API_KEY=...        # Windows PowerShell: $env:ZOTERO_API_KEY="..."
 export ZOTERO_LIBRARY_ID=...
 
-node dist/cli.js collections
-node dist/cli.js search "youth employability" --type journalArticle --limit 10
-node dist/cli.js items --collection ABCD1234
-node dist/cli.js tags --filter TVET
-node dist/cli.js item ABCD1234
-node dist/cli.js children ABCD1234
+node packages/zotero-mcp/dist/cli.js collections
+node packages/zotero-mcp/dist/cli.js search "youth employability" --type journalArticle --limit 10
+node packages/zotero-mcp/dist/cli.js items --collection ABCD1234
+node packages/zotero-mcp/dist/cli.js tags --filter TVET
+node packages/zotero-mcp/dist/cli.js item ABCD1234
+node packages/zotero-mcp/dist/cli.js children ABCD1234
 ```
 
 Add `--json` to any command for machine-readable output, so it composes with `jq`
 or feeds a script:
 
 ```bash
-node dist/cli.js search "TVET" --json | jq -r '.[].data.DOI'
+node packages/zotero-mcp/dist/cli.js search "TVET" --json | jq -r '.[].data.DOI'
 ```
 
 ## Contributing

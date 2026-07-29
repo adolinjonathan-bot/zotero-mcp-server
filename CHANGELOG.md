@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.2
+
+- Fixed: the review dialog opened blank. It was built on XUL — `<window>`,
+  `<vbox flex="1">`, `<description>`, `<button label="">` — whose widgets render
+  as nothing whatsoever when their bindings do not resolve: no text, no borders,
+  no boxes, and no error raised anywhere, so the window came up uniformly white
+  and the scan results were unreachable. Rebuilt as plain HTML following
+  Zotero's own `citationDialog.xhtml`, which has no such dependency.
+  The empty titlebar had the same root cause: a XUL `title` attribute is ignored
+  on an HTML root, so the title now lives in `<title>`.
+- Fixed: the Attach button never changed caption. It was written through the XUL
+  `label` attribute, which an HTML button ignores.
+- Changed: the list now takes the leftover height instead of the window sizing
+  itself to its content, so a long match list scrolls rather than pushing the
+  buttons off the bottom of the screen. The resize-and-recentre workaround that
+  compensated for this is gone.
+- Added: Ctrl/Cmd+Enter accepts, a legend for the review band, and per-row hit
+  areas that no longer swallow clicks on the checkbox itself.
+
 ## Unreleased
 
 - Fixed: `strict_max_version` was 8.*, so installing on Zotero 9 failed with

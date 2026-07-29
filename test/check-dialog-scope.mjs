@@ -36,9 +36,44 @@ for (const rel of DIALOG_SCRIPTS) {
 	});
 }
 
+/*
+ * XUL widgets render as nothing at all - no text, no border, no box - when
+ * their bindings do not resolve, and raise no error doing it, which is how
+ * AutoAttach also shipped a review dialog that came up uniformly blank. Zotero
+ * builds its own current dialogs (citationDialog.xhtml) out of plain HTML.
+ */
+const XUL_WIDGETS = [
+	"window", "vbox", "hbox", "description", "groupbox", "menulist",
+	"listbox", "richlistbox", "toolbarbutton", "textbox",
+];
+
+for (const rel of ["chrome/content/results.xhtml"]) {
+	// Comments in these files explain which XUL widgets were removed and why,
+	// so they have to come out before the markup is searched for those names.
+	const src = fs.readFileSync(path.join(root, rel), "utf8")
+		.replace(/<!--[\s\S]*?-->/g, "");
+
+	for (const tag of XUL_WIDGETS) {
+		if (new RegExp(`<${tag}[\\s/>]`).test(src)) {
+			console.error(`${rel}  <${tag}> is a XUL widget; it renders as `
+				+ `nothing if its binding does not resolve`);
+			failed = true;
+		}
+	}
+
+	// A XUL button takes its caption from label=""; an HTML button ignores it.
+	if (/<button[^>]*\slabel=/.test(src)) {
+		console.error(`${rel}  <button label="..."> is XUL - an HTML button `
+			+ `takes its caption from its text content`);
+		failed = true;
+	}
+}
+
 if (failed) {
 	console.error("\nPass Zotero in through the dialog's arguments instead, or "
-		+ "resolve it via the @zotero.org/Zotero;1 service.");
+		+ "resolve it via the @zotero.org/Zotero;1 service. Build dialog markup "
+		+ "out of HTML rather than XUL.");
 	process.exit(1);
 }
-console.log(`dialog scope check: ${DIALOG_SCRIPTS.length} file(s) clean`);
+console.log(`dialog scope check: ${DIALOG_SCRIPTS.length} script(s) clean, `
+	+ `markup is HTML`);

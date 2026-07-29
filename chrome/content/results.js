@@ -2,7 +2,7 @@
 
 var AutoAttachResults = {
 	args: null,
-	HTML: "http://www.w3.org/1999/xhtml",
+	done: false,
 
 	/*
 	 * A dialog opened with openDialog gets its own scope; Zotero is not a
@@ -20,10 +20,14 @@ var AutoAttachResults = {
 	},
 
 	el(tag, cls, text) {
-		const e = document.createElementNS(this.HTML, tag);
-		if (cls) e.setAttribute("class", cls);
+		const e = document.createElement(tag);
+		if (cls) e.className = cls;
 		if (text != null) e.textContent = text;
 		return e;
+	},
+
+	on(id, fn) {
+		document.getElementById(id).addEventListener("click", fn);
 	},
 
 	load() {
@@ -68,69 +72,72 @@ var AutoAttachResults = {
 			+ "press Attach");
 		document.getElementById("aa-sub").textContent = bits.join(". ") + ".";
 
+		// Nothing below the high-confidence bar means the legend is noise.
+		if (auto === plan.length) {
+			document.getElementById("aa-legend").hidden = true;
+		}
+
 		const scroll = document.getElementById("aa-scroll");
-
-		// Bound the list to what this screen can actually show, leaving room for
-		// the header, the button row and the window chrome.
-		const avail = (window.screen && window.screen.availHeight) || 900;
-		scroll.style.maxHeight = Math.max(200, Math.min(700, avail - 330)) + "px";
-
 		plan.forEach((row, i) => {
-			const div = this.el("div", "aa-row" + (row.auto ? "" : " review"));
-
-			const cbWrap = this.el("div");
-			const cb = document.createElementNS(this.HTML, "input");
-			cb.setAttribute("type", "checkbox");
-			cb.checked = !!row.checked;
-			cb.dataset.index = String(i);
-			cb.addEventListener("change", () => {
-				this.args.plan[Number(cb.dataset.index)].checked = cb.checked;
-				this.updateButton();
-			});
-			cbWrap.appendChild(cb);
-			div.appendChild(cbWrap);
-
-			div.appendChild(this.el("div", "aa-score", row.score.toFixed(2)));
-
-			const file = this.el("div", "aa-main");
-			file.appendChild(this.el("div", null, row.filename));
-			file.appendChild(this.el("div", "aa-sub", row.reason));
-			div.appendChild(file);
-
-			const item = this.el("div", "aa-main");
-			item.appendChild(this.el("div", null, row.itemTitle));
-			item.appendChild(this.el("div", "aa-sub",
-				[row.itemAuthor, row.itemYear].filter(Boolean).join(" ")));
-			div.appendChild(item);
-
-			// Clicking anywhere on the row toggles it.
-			div.addEventListener("click", (e) => {
-				if (e.target === cb) return;
-				cb.checked = !cb.checked;
-				cb.dispatchEvent(new Event("change"));
-			});
-
-			scroll.appendChild(div);
+			scroll.appendChild(this.buildRow(row, i));
 		});
 
+		this.on("aa-all", () => this.setAll(true));
+		this.on("aa-none", () => this.setAll(false));
+		this.on("aa-auto", () => this.selectAuto());
+		this.on("aa-cancel", () => this.cancel());
+		this.on("aa-ok", () => this.accept());
+
 		window.addEventListener("keydown", (e) => {
-			if (e.key === "Escape") this.cancel();
+			if (e.key === "Escape") {
+				this.cancel();
+			}
+			// Enter alone would fire while tabbing through the row checkboxes.
+			else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+				this.accept();
+			}
 		});
 
 		this.updateButton();
+		this.log(`rendered ${plan.length} rows`);
+	},
 
-		// Belt and braces: if the window still ends up taller than the screen,
-		// clamp it and pull it back into view so the buttons cannot be lost.
-		window.setTimeout(() => {
-			const screenH = (window.screen && window.screen.availHeight) || 900;
-			if (window.outerHeight > screenH - 50) {
-				window.resizeTo(window.outerWidth, screenH - 80);
-			}
-			if (window.screenY + window.outerHeight > screenH) {
-				window.moveTo(window.screenX,
-					Math.max(0, Math.round((screenH - window.outerHeight) / 2)));
-			}
-		}, 0);
+	buildRow(row, i) {
+		const div = this.el("div", "aa-row" + (row.auto ? "" : " review"));
+
+		const cb = document.createElement("input");
+		cb.type = "checkbox";
+		cb.className = "aa-check";
+		cb.checked = !!row.checked;
+		cb.dataset.index = String(i);
+		cb.addEventListener("change", () => {
+			this.args.plan[Number(cb.dataset.index)].checked = cb.checked;
+			this.updateButton();
+		});
+		// Without this the row handler below fires as well and cancels the click.
+		cb.addEventListener("click", e => e.stopPropagation());
+		div.appendChild(cb);
+
+		div.appendChild(this.el("div", "aa-score", row.score.toFixed(2)));
+
+		const file = this.el("div", "aa-main");
+		file.appendChild(this.el("div", "aa-name", row.filename));
+		file.appendChild(this.el("div", "aa-note", row.reason));
+		div.appendChild(file);
+
+		const item = this.el("div", "aa-main");
+		item.appendChild(this.el("div", "aa-name", row.itemTitle));
+		item.appendChild(this.el("div", "aa-note",
+			[row.itemAuthor, row.itemYear].filter(Boolean).join(" ")));
+		div.appendChild(item);
+
+		// Clicking anywhere on the row toggles it.
+		div.addEventListener("click", () => {
+			cb.checked = !cb.checked;
+			cb.dispatchEvent(new Event("change"));
+		});
+
+		return div;
 	},
 
 	setAll(state) {
@@ -144,7 +151,7 @@ var AutoAttachResults = {
 	},
 
 	syncBoxes() {
-		for (const cb of document.querySelectorAll("#aa-scroll input[type=checkbox]")) {
+		for (const cb of document.querySelectorAll(".aa-check")) {
 			cb.checked = !!this.args.plan[Number(cb.dataset.index)].checked;
 		}
 		this.updateButton();
@@ -153,15 +160,15 @@ var AutoAttachResults = {
 	updateButton() {
 		const n = this.args.plan.filter(r => r.checked).length;
 		const btn = document.getElementById("aa-ok");
-		// XUL buttons take their caption from the label attribute, not textContent.
-		btn.setAttribute("label", n ? "Attach " + n : "Attach");
-		if (n) btn.removeAttribute("disabled");
-		else btn.setAttribute("disabled", "true");
-		document.getElementById("aa-count").setAttribute("value",
-			n + " of " + this.args.plan.length + " selected");
+		// An HTML button takes its caption from its text, not a label attribute.
+		btn.textContent = n ? "Attach " + n : "Attach";
+		btn.disabled = !n;
+		document.getElementById("aa-count").textContent =
+			n + " of " + this.args.plan.length + " selected";
 	},
 
 	accept() {
+		if (this.done) return;
 		this.args.accepted = this.args.plan.filter(r => r.checked);
 		this.done = true;
 		window.close();
@@ -170,6 +177,10 @@ var AutoAttachResults = {
 	cancel() {
 		if (this.done) return;
 		this.args.accepted = null;
+		this.done = true;
 		window.close();
 	},
 };
+
+// The script is parsed from <head>, so the body it wires up does not exist yet.
+window.addEventListener("DOMContentLoaded", () => AutoAttachResults.load());

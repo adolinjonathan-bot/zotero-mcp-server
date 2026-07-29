@@ -2,66 +2,76 @@
 
 var AutoAttachResults = {
 	args: null,
+	HTML: "http://www.w3.org/1999/xhtml",
+
+	el(tag, cls, text) {
+		const e = document.createElementNS(this.HTML, tag);
+		if (cls) e.setAttribute("class", cls);
+		if (text != null) e.textContent = text;
+		return e;
+	},
 
 	load() {
 		this.args = window.arguments[0];
 		const { plan, totals } = this.args;
-
 		const auto = plan.filter(r => r.auto).length;
+
 		document.getElementById("aa-summary").textContent =
-			"Scanned " + totals.files + " PDFs against " + totals.items
-			+ " items — " + plan.length + " match"
-			+ (plan.length === 1 ? "" : "es") + " (" + auto + " high confidence)";
+			`Scanned ${totals.files} PDFs against ${totals.items} eligible `
+			+ `item${totals.items === 1 ? "" : "s"} — ${plan.length} match`
+			+ `${plan.length === 1 ? "" : "es"} (${auto} high confidence)`;
 
-		const body = document.getElementById("aa-body");
-		const HTML = "http://www.w3.org/1999/xhtml";
+		const bits = [];
+		if (totals.skipped) {
+			bits.push(`${totals.skipped} of ${totals.considered} selected `
+				+ `item${totals.considered === 1 ? "" : "s"} already had a PDF and `
+				+ `${totals.skipped === 1 ? "was" : "were"} skipped`);
+		}
+		bits.push("Ticked rows will be attached. Nothing is written until you "
+			+ "press Attach.");
+		document.getElementById("aa-sub").textContent = bits.join(". ") + ".";
 
+		const scroll = document.getElementById("aa-scroll");
 		plan.forEach((row, i) => {
-			const tr = document.createElementNS(HTML, "tr");
-			tr.style.borderTop = "1px solid rgba(128,128,128,.25)";
+			const div = this.el("div", "aa-row" + (row.auto ? "" : " review"));
 
-			const tdCheck = document.createElementNS(HTML, "td");
-			tdCheck.style.textAlign = "center";
-			const cb = document.createElementNS(HTML, "input");
-			cb.type = "checkbox";
+			const cbWrap = this.el("div");
+			const cb = document.createElementNS(this.HTML, "input");
+			cb.setAttribute("type", "checkbox");
 			cb.checked = !!row.checked;
 			cb.dataset.index = String(i);
 			cb.addEventListener("change", () => {
-				plan[Number(cb.dataset.index)].checked = cb.checked;
+				this.args.plan[Number(cb.dataset.index)].checked = cb.checked;
 				this.updateButton();
 			});
-			tdCheck.appendChild(cb);
-			tr.appendChild(tdCheck);
+			cbWrap.appendChild(cb);
+			div.appendChild(cbWrap);
 
-			const tdScore = document.createElementNS(HTML, "td");
-			tdScore.style.cssText = "padding:6px; font-variant-numeric:tabular-nums;"
-				+ "font-weight:600;" + (row.auto ? "" : "opacity:.7;");
-			tdScore.textContent = row.score.toFixed(2);
-			tr.appendChild(tdScore);
+			div.appendChild(this.el("div", "aa-score", row.score.toFixed(2)));
 
-			const tdFile = document.createElementNS(HTML, "td");
-			tdFile.style.padding = "6px";
-			const fname = document.createElementNS(HTML, "div");
-			fname.textContent = row.filename;
-			const why = document.createElementNS(HTML, "div");
-			why.style.cssText = "opacity:.65; font-size:11px;";
-			why.textContent = row.reason;
-			tdFile.appendChild(fname);
-			tdFile.appendChild(why);
-			tr.appendChild(tdFile);
+			const file = this.el("div", "aa-main");
+			file.appendChild(this.el("div", null, row.filename));
+			file.appendChild(this.el("div", "aa-sub", row.reason));
+			div.appendChild(file);
 
-			const tdItem = document.createElementNS(HTML, "td");
-			tdItem.style.padding = "6px";
-			const t = document.createElementNS(HTML, "div");
-			t.textContent = row.itemTitle;
-			const sub = document.createElementNS(HTML, "div");
-			sub.style.cssText = "opacity:.65; font-size:11px;";
-			sub.textContent = [row.itemAuthor, row.itemYear].filter(Boolean).join(" ");
-			tdItem.appendChild(t);
-			tdItem.appendChild(sub);
-			tr.appendChild(tdItem);
+			const item = this.el("div", "aa-main");
+			item.appendChild(this.el("div", null, row.itemTitle));
+			item.appendChild(this.el("div", "aa-sub",
+				[row.itemAuthor, row.itemYear].filter(Boolean).join(" ")));
+			div.appendChild(item);
 
-			body.appendChild(tr);
+			// Clicking anywhere on the row toggles it.
+			div.addEventListener("click", (e) => {
+				if (e.target === cb) return;
+				cb.checked = !cb.checked;
+				cb.dispatchEvent(new Event("change"));
+			});
+
+			scroll.appendChild(div);
+		});
+
+		window.addEventListener("keydown", (e) => {
+			if (e.key === "Escape") this.cancel();
 		});
 
 		this.updateButton();
@@ -78,32 +88,29 @@ var AutoAttachResults = {
 	},
 
 	syncBoxes() {
-		const boxes = document.getElementById("aa-body")
-			.querySelectorAll("input[type=checkbox]");
-		for (const cb of boxes) {
+		for (const cb of document.querySelectorAll("#aa-scroll input[type=checkbox]")) {
 			cb.checked = !!this.args.plan[Number(cb.dataset.index)].checked;
 		}
 		this.updateButton();
 	},
 
-	countChecked() {
-		return this.args.plan.filter(r => r.checked).length;
-	},
-
 	updateButton() {
-		const n = this.countChecked();
+		const n = this.args.plan.filter(r => r.checked).length;
 		const btn = document.getElementById("aa-ok");
-		btn.setAttribute("label", n ? "Attach " + n : "Attach");
-		if (n) btn.removeAttribute("disabled");
-		else btn.setAttribute("disabled", "true");
+		btn.textContent = n ? "Attach " + n : "Attach";
+		btn.disabled = !n;
+		document.getElementById("aa-count").textContent =
+			n + " of " + this.args.plan.length + " selected";
 	},
 
 	accept() {
 		this.args.accepted = this.args.plan.filter(r => r.checked);
+		this.done = true;
 		window.close();
 	},
 
 	cancel() {
+		if (this.done) return;
 		this.args.accepted = null;
 		window.close();
 	},

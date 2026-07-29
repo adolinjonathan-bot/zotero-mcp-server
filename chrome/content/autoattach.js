@@ -501,7 +501,11 @@ Zotero.AutoAttach = {
 			const plan = this.buildPlan(sigs, candidates);
 			pw.close();
 
-			const accepted = await this.review(window, plan, sigs, candidates);
+			const regular = items.filter(i => i.isRegularItem()).length;
+			const accepted = await this.review(window, plan, sigs, candidates, {
+				considered: regular,
+				skipped: regular - candidates.length,
+			});
 			if (!accepted) return;
 
 			await this.applyPlan(window, accepted, sigs);
@@ -558,22 +562,27 @@ Zotero.AutoAttach = {
 		return matched;
 	},
 
-	async review(window, plan, sigs, candidates) {
+	async review(window, plan, sigs, candidates, counts = {}) {
 		if (!plan.length) {
 			Services.prompt.alert(window, "AutoAttach",
 				"Scanned " + sigs.length + " PDFs against " + candidates.length
-				+ " items and found no confident match.");
+				+ " eligible items and found no confident match.");
 			return null;
 		}
 		const args = {
 			plan,
-			totals: { files: sigs.length, items: candidates.length },
+			totals: {
+				files: sigs.length,
+				items: candidates.length,
+				considered: counts.considered ?? candidates.length,
+				skipped: counts.skipped ?? 0,
+			},
 			accepted: null,
 		};
 		window.openDialog(
 			"chrome://autoattach/content/results.xhtml",
 			"autoattach-results",
-			"chrome,dialog,modal,centerscreen,resizable,width=900,height=600",
+			"chrome,dialog,modal,centerscreen,resizable,width=940,height=640",
 			args
 		);
 		return args.accepted;

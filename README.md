@@ -31,9 +31,15 @@ npm run build
 
 This produces `dist/index.js`.
 
-## 3. Configure Claude to use it
+## 3. Point an MCP client at it
 
-Add to your MCP client config (e.g. Claude Desktop's `claude_desktop_config.json`, or Claude Code's `.mcp.json` / top-level `mcpServers` in `~/.claude.json`):
+MCP is an open standard, so this works with any MCP-capable client - Claude Desktop,
+Claude Code, Cursor, Zed, Continue, VS Code, LM Studio, or your own, including
+setups running local open-source models. Nothing here is vendor-specific.
+
+Most clients use the same JSON shape; consult yours for the file location
+(commonly `claude_desktop_config.json`, `.mcp.json`, `~/.claude.json`, or an
+equivalent settings file):
 
 ```json
 {
@@ -51,7 +57,11 @@ Add to your MCP client config (e.g. Claude Desktop's `claude_desktop_config.json
 }
 ```
 
-Restart Claude Desktop/Claude Code after saving. Ask Claude something like "search my Zotero library for items on AI and youth mentorship" to confirm it's connected.
+Use an absolute path to `dist/index.js`. On Windows either escape the backslashes
+(`C:\\path\\to\\dist\\index.js`) or use forward slashes.
+
+Restart the client fully after saving, then ask it something like "search my Zotero
+library for items on AI and youth mentorship" to confirm the connection.
 
 ## 4. Verify it works
 
@@ -103,18 +113,29 @@ Troubleshooting:
 - `zotero_search_items` takes an optional `query`. Omit it to browse by `item_type`, `tag`, or `collection_key` alone (e.g. every item tagged "AI literacy").
 - The API key is sent in Zotero's own `Zotero-API-Key` header, and is whitespace-trimmed, so a key pasted with a stray space still gives a clear "Invalid key" error rather than an opaque HTTP 400.
 
-## Optional helper scripts (Windows + Claude Code)
+## Using it without an MCP client
 
-Convenience only - the server does not need them, and they are safe to delete.
+The same code is available as a plain command-line tool, so the project is useful
+with no MCP client, no AI model, and no network calls to anyone but Zotero.
+Read-only - nothing here can modify a library.
 
-| Script | What it does |
-| --- | --- |
-| `set-api-key.ps1` | Prompts for your API key (masked), validates it against the Zotero API *before* saving, reports whether the key has write access, then writes it into the `zotero` entry of `~/.claude.json` with a backup. |
-| `write-key.mjs` | Does the config write for the script above. Node is used rather than PowerShell because Windows PowerShell 5.1 writes a UTF-8 BOM that would make `~/.claude.json` unparseable. |
-| `npm run verify:configured` | Runs the live check using the credentials already in `~/.claude.json`, so the key never has to be typed or exported. |
+```bash
+export ZOTERO_API_KEY=...        # Windows PowerShell: $env:ZOTERO_API_KEY="..."
+export ZOTERO_LIBRARY_ID=...
 
-```powershell
-powershell -ExecutionPolicy Bypass -File set-api-key.ps1
+node dist/cli.js collections
+node dist/cli.js search "youth employability" --type journalArticle --limit 10
+node dist/cli.js items --collection ABCD1234
+node dist/cli.js tags --filter TVET
+node dist/cli.js item ABCD1234
+node dist/cli.js children ABCD1234
+```
+
+Add `--json` to any command for machine-readable output, so it composes with `jq`
+or feeds a script:
+
+```bash
+node dist/cli.js search "TVET" --json | jq -r '.[].data.DOI'
 ```
 
 ## Contributing

@@ -8,7 +8,8 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "zotero-mcp-server": "dist/index.js"
+    "zotero-mcp-server": "dist/index.js",
+    "zotero-cli": "dist/cli.js"
   },
   "scripts": {
     "build": "tsc",
@@ -16,7 +17,7 @@
     "dev": "tsc --watch",
     "verify": "node verify.mjs",
     "verify:live": "node verify.mjs --live",
-    "verify:configured": "node verify-configured.mjs"
+    "cli": "node dist/cli.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

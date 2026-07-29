@@ -73,7 +73,13 @@ Examples:
     },
     async (params: z.infer<typeof SearchItemsInput>) => {
       try {
-        const path = params.collection_key ? `collections/${params.collection_key}/items` : "items";
+        // "/top" restricts results to parent items. Without it the API also returns
+        // child attachments and notes, so a search would surface "Full Text PDF"
+        // rows instead of the references they belong to. Full-text matches inside an
+        // attachment still resolve to the parent item.
+        const path = params.collection_key
+          ? `collections/${params.collection_key}/items/top`
+          : "items/top";
         const hasQuery = !!params.query && params.query.trim().length > 0;
         const { data, totalResults } = await zoteroRequest<ZoteroItem[]>(path, {
           query: {

@@ -23,6 +23,9 @@ jobs:
           done
           node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 
+      - name: Dialog scope check
+        run: node test/check-dialog-scope.mjs
+
       - name: Matcher regression test
         run: node test/verify-scoring.mjs test/fixtures.sample.json test/expected.sample.json
 

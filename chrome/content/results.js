@@ -4,6 +4,21 @@ var AutoAttachResults = {
 	args: null,
 	HTML: "http://www.w3.org/1999/xhtml",
 
+	/*
+	 * A dialog opened with openDialog gets its own scope; Zotero is not a
+	 * global there. The opener passes its own reference in through arguments.
+	 * Logging must never be able to throw - a logger that fails inside a catch
+	 * block destroys the error report it was meant to deliver.
+	 */
+	log(msg) {
+		try {
+			const Z = window.arguments && window.arguments[0]
+				&& window.arguments[0].Zotero;
+			if (Z && Z.debug) Z.debug("AutoAttach: " + msg);
+		}
+		catch (e) { /* logging must not break the dialog */ }
+	},
+
 	el(tag, cls, text) {
 		const e = document.createElementNS(this.HTML, tag);
 		if (cls) e.setAttribute("class", cls);
@@ -13,18 +28,23 @@ var AutoAttachResults = {
 
 	load() {
 		try {
-			Zotero.debug("AutoAttach: results dialog document loaded");
 			// Lets the caller tell "user cancelled" apart from "never rendered".
 			if (window.arguments && window.arguments[0]) {
 				window.arguments[0].loaded = true;
 			}
+			this.log("results dialog document loaded");
 			this.build();
 		}
 		catch (e) {
 			// A dialog that renders empty tells the user nothing; surface it.
-			const box = document.getElementById("aa-sub");
-			if (box) box.textContent = "AutoAttach failed to draw this list: " + e;
-			Zotero.logError(e);
+			try {
+				const box = document.getElementById("aa-sub");
+				if (box) {
+					box.textContent = "AutoAttach failed to draw this list: " + e;
+				}
+			}
+			catch (ignored) { /* nothing else we can do from here */ }
+			this.log("draw failed: " + e);
 		}
 	},
 

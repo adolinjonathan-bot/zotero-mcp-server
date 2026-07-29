@@ -584,6 +584,8 @@ Zotero.AutoAttach = {
 			return null;
 		}
 		const args = {
+			// The dialog runs in its own scope where Zotero is not a global.
+			Zotero,
 			plan,
 			totals: {
 				files: sigs.length,

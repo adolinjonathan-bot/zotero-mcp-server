@@ -6,6 +6,7 @@
   "homepage_url": "https://github.com/adolinjonathan-bot/zotero-autoattach",
   "author": "Jonathan Adolin",
   "icons": {
+    "32": "chrome/content/icon.svg",
     "48": "chrome/content/icon.svg",
     "96": "chrome/content/icon.svg"
   },

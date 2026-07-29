@@ -29,6 +29,7 @@ async function startup({ id, version, rootURI }, reason) {
 		src: rootURI + "chrome/content/preferences.xhtml",
 		scripts: [rootURI + "chrome/content/preferences.js"],
 		label: "AutoAttach",
+		image: rootURI + "chrome/content/icon.svg",
 	});
 
 	log("started " + version);

@@ -39,6 +39,15 @@ Zotero.AutoAttach = {
 
 	// ----------------------------------------------------------------- menus --
 
+	MENU_ICON: "chrome://autoattach/content/menu-icon.svg",
+
+	/* XUL menuitems only show an image when they carry the iconic class. */
+	decorate(el) {
+		el.classList.add("menuitem-iconic");
+		el.setAttribute("image", this.MENU_ICON);
+		return el;
+	},
+
 	addToWindow(window) {
 		const doc = window.document;
 		const itemMenu = doc.getElementById("zotero-itemmenu");
@@ -54,7 +63,7 @@ Zotero.AutoAttach = {
 		match.addEventListener("command", () => {
 			this.runForSelection(window).catch(e => this.reportError(window, e));
 		});
-		itemMenu.appendChild(match);
+		itemMenu.appendChild(this.decorate(match));
 
 		const rename = doc.createXULElement("menuitem");
 		rename.id = "autoattach-rename-selected";
@@ -62,7 +71,7 @@ Zotero.AutoAttach = {
 		rename.addEventListener("command", () => {
 			this.renameSelection(window).catch(e => this.reportError(window, e));
 		});
-		itemMenu.appendChild(rename);
+		itemMenu.appendChild(this.decorate(rename));
 
 		this.addedElementIDs.push(sep.id, match.id, rename.id);
 
@@ -75,7 +84,7 @@ Zotero.AutoAttach = {
 			t.addEventListener("command", () => {
 				this.runForLibrary(window).catch(e => this.reportError(window, e));
 			});
-			tools.appendChild(t);
+			tools.appendChild(this.decorate(t));
 			this.addedElementIDs.push(t.id);
 		}
 	},

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Review dialog.
+
+  HTML-rooted, matching Zotero's own citationDialog.xhtml rather than the older
+  XUL <window> dialogs. XUL widgets (<button label="">, <description>, <vbox
+  flex="1">) are custom elements that render as nothing at all - no text, no
+  border, no box - if their bindings do not resolve, which produces a window
+  that is uniformly blank with no error anywhere. Plain HTML has no such
+  dependency, so the worst case here is unstyled rather than invisible.
+
+  The title lives in <title>; a XUL title="" attribute is ignored on an HTML
+  root, which is why the old dialog also had an empty titlebar.
+-->
+<html xmlns="http://www.w3.org/1999/xhtml" id="aa-dialog">
+<head>
+	<title>AutoAttach — review matches</title>
+	<link rel="stylesheet" href="chrome://global/skin/global.css"/>
+	<link rel="stylesheet" href="chrome://autoattach/content/results.css"/>
+	<script src="chrome://autoattach/content/results.js"/>
+</head>
+
+<body>
+	<header id="aa-head">
+		<div id="aa-summary"></div>
+		<div id="aa-sub"></div>
+	</header>
+
+	<div id="aa-tools">
+		<button type="button" id="aa-all">Select all</button>
+		<button type="button" id="aa-none">Select none</button>
+		<button type="button" id="aa-auto">High confidence only</button>
+		<span id="aa-legend"><span class="aa-swatch"></span>needs a look</span>
+	</div>
+
+	<div id="aa-scroll"></div>
+
+	<footer id="aa-foot">
+		<span id="aa-count"></span>
+		<button type="button" id="aa-cancel">Cancel</button>
+		<button type="button" id="aa-ok" class="aa-primary">Attach</button>
+	</footer>
+</body>
+</html>

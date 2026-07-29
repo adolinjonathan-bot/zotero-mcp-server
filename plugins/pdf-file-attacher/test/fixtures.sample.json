@@ -1,0 +1,109 @@
+{
+  "_comment": "Synthetic fixture. Entirely invented items and document text, so it can live in a public repo. Each sig exercises one branch of the scorer.",
+  "candidates": [
+    {
+      "key": "AAAA1111",
+      "title": "Deep learning for image recognition in low-resource settings",
+      "doi": "10.1000/abc123",
+      "url": "",
+      "extra": "",
+      "year": "2021",
+      "firstAuthor": "Mensah"
+    },
+    {
+      "key": "BBBB2222",
+      "title": "A survey of platform labour in West Africa",
+      "doi": "",
+      "url": "",
+      "extra": "",
+      "year": "2022",
+      "firstAuthor": "Osei"
+    },
+    {
+      "key": "CCCC3333",
+      "title": "National Digital Skills Framework",
+      "doi": "",
+      "url": "",
+      "extra": "",
+      "year": "2024",
+      "firstAuthor": "Ministry of Education"
+    },
+    {
+      "key": "DDDD4444",
+      "title": "Attention mechanisms revisited",
+      "doi": "",
+      "url": "https://arxiv.org/abs/2403.01234",
+      "extra": "",
+      "year": "2024",
+      "firstAuthor": "Rahman"
+    },
+    {
+      "key": "EEEE5555",
+      "title": "Youth entrepreneurship and mobile money adoption",
+      "doi": "10.5555/xyz999",
+      "url": "",
+      "extra": "",
+      "year": "2020",
+      "firstAuthor": "Boateng"
+    },
+    {
+      "key": "FFFF6666",
+      "title": "Coral reef recovery in the western Indian Ocean",
+      "doi": "10.7777/reef42",
+      "url": "",
+      "extra": "",
+      "year": "2019",
+      "firstAuthor": "Silva"
+    }
+  ],
+  "sigs": [
+    {
+      "path": "/downloads/1-s2.0-S0000000000.pdf",
+      "filename": "1-s2.0-S0000000000.pdf",
+      "metaTitle": "",
+      "doi": "10.1000/abc123",
+      "arxiv": "",
+      "text": "Journal of Applied Vision\nVolume 12, 2021\n\ndoi:10.1000/abc123\n\nMensah, A. and Owusu, K.\n\nAbstract. We evaluate convolutional architectures under constrained compute budgets and limited labelled data, reporting accuracy and latency trade-offs across three deployment scenarios."
+    },
+    {
+      "path": "/downloads/survey-platform-labour-FINAL-v3.pdf",
+      "filename": "survey-platform-labour-FINAL-v3.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": "Working Paper Series\n\nA survey of platform labour in West Africa\n\nOsei, M.\n\n2022\n\nThis paper reviews the emergence of digital labour platforms across five countries, drawing on interviews with drivers, couriers and freelancers."
+    },
+    {
+      "path": "/downloads/NDSF-final-web.pdf",
+      "filename": "NDSF-final-web.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": "National Digital Skills Framework\n\nMinistry of Education\n\n2024\n\nForeword. This framework sets out the competencies expected of learners at each stage of the education system, and the pathways by which they may be acquired."
+    },
+    {
+      "path": "/downloads/2403.01234v2.pdf",
+      "filename": "2403.01234v2.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "2403.01234",
+      "text": "arXiv:2403.01234v2 [cs.LG] 14 Mar 2024\n\nRahman, S.\n\nWe revisit scaled dot-product attention and show that several reported gains disappear under matched training budgets."
+    },
+    {
+      "path": "/downloads/Youth entrepreneurship and mobile money adoption.pdf",
+      "filename": "Youth entrepreneurship and mobile money adoption.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": ""
+    },
+    {
+      "path": "/downloads/quarterly-newsletter-issue-14.pdf",
+      "filename": "quarterly-newsletter-issue-14.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": "Quarterly Newsletter\n\nIssue 14\n\nStaff announcements, upcoming seminars, and a reminder that the canteen closes early on Fridays."
+    }
+  ]
+}

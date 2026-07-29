@@ -1,0 +1,12 @@
+build/
+node_modules/
+*.xpi
+
+# Fixtures generated from a real library contain document text and
+# bibliographic metadata. Never commit those. test/fixtures.sample.json is
+# synthetic and is committed on purpose.
+test/fixtures.local.json
+test/*.private.json
+
+.DS_Store
+Thumbs.db

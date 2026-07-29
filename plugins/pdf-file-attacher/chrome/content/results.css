@@ -1,0 +1,164 @@
+/*
+ * Review dialog styling.
+ *
+ * Colours are CSS system colours (Canvas, Field, AccentColor, ...) rather than
+ * fixed hex values, so the dialog follows Zotero's light/dark setting without a
+ * media query and without depending on Zotero's own stylesheets, which are not
+ * part of the plugin's chrome package.
+ */
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  gap: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font: message-box;
+  font-size: 13px;
+  /* A dialog is not a document; dragging a selection across it is only ever
+     accidental. Rows are click-to-toggle. */
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ head -- */
+
+#aa-summary { font-weight: 600; }
+
+#aa-sub {
+  opacity: .7;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+/* ----------------------------------------------------------------- tools -- */
+
+#aa-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#aa-legend {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: .7;
+  font-size: 11px;
+}
+
+.aa-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(230, 160, 30, .45);
+  border: 1px solid rgba(230, 160, 30, .8);
+}
+
+button {
+  font: inherit;
+  padding: 4px 11px;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, .45);
+  background: ButtonFace;
+  color: ButtonText;
+}
+
+button:hover:not(:disabled) { border-color: rgba(128, 128, 128, .75); }
+button:active:not(:disabled) { filter: brightness(.94); }
+
+button:disabled {
+  opacity: .5;
+}
+
+.aa-primary {
+  background: AccentColor;
+  color: AccentColorText;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.aa-primary:disabled {
+  background: ButtonFace;
+  color: ButtonText;
+  border-color: rgba(128, 128, 128, .45);
+  font-weight: normal;
+}
+
+/* ------------------------------------------------------------------ list -- */
+
+/*
+ * flex:1 with min-height:0 is what makes the list - and only the list - absorb
+ * the leftover height. Without min-height:0 a flex item refuses to shrink below
+ * its content, so a long plan pushes the footer off the bottom of the window.
+ */
+#aa-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid rgba(128, 128, 128, .4);
+  border-radius: 5px;
+  background: Field;
+  color: FieldText;
+}
+
+.aa-row {
+  display: grid;
+  grid-template-columns: 24px 44px 1fr 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, .2);
+}
+
+.aa-row:last-child { border-bottom: none; }
+.aa-row:hover { background: rgba(125, 145, 255, .10); }
+
+/* Anything under the auto-attach threshold, flagged for a human decision. */
+.aa-row.review { background: rgba(230, 160, 30, .10); }
+.aa-row.review:hover { background: rgba(230, 160, 30, .18); }
+
+.aa-check {
+  margin: 1px 0 0;
+  accent-color: AccentColor;
+}
+
+.aa-score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.aa-row.review .aa-score { opacity: .8; }
+
+.aa-main { min-width: 0; }
+
+.aa-name { overflow-wrap: anywhere; }
+
+.aa-note {
+  opacity: .62;
+  font-size: 11px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ foot -- */
+
+#aa-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#aa-count {
+  margin-inline-end: auto;
+  opacity: .7;
+  font-size: 12px;
+}

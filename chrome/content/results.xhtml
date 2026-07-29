@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<?xml-stylesheet href="chrome://global/skin/global.css" type="text/css"?>
+<window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        xmlns:html="http://www.w3.org/1999/xhtml"
+        title="AutoAttach — review matches"
+        onload="AutoAttachResults.load()"
+        persist="width height">
+  <script src="chrome://autoattach/content/results.js"/>
+
+  <vbox flex="1" style="padding:12px; min-width:700px;">
+    <description id="aa-summary" style="font-weight:600; margin-bottom:6px;"/>
+    <description style="opacity:.75; margin-bottom:8px;">
+      Ticked rows will be attached. Nothing is written until you press Attach.
+    </description>
+
+    <hbox style="margin-bottom:8px;">
+      <button label="Select all" oncommand="AutoAttachResults.setAll(true)"/>
+      <button label="Select none" oncommand="AutoAttachResults.setAll(false)"/>
+      <button label="High confidence only" oncommand="AutoAttachResults.selectAuto()"/>
+    </hbox>
+
+    <html:div style="flex:1; overflow:auto; border:1px solid rgba(128,128,128,.4);
+                     border-radius:4px; background:Field; color:FieldText;">
+      <html:table id="aa-table"
+                  style="width:100%; border-collapse:collapse; font-size:12px;">
+        <html:thead>
+          <html:tr style="position:sticky; top:0; background:Field;">
+            <html:th style="width:28px;"></html:th>
+            <html:th style="width:52px; text-align:left; padding:6px;">Score</html:th>
+            <html:th style="text-align:left; padding:6px;">File / evidence</html:th>
+            <html:th style="text-align:left; padding:6px;">Zotero item</html:th>
+          </html:tr>
+        </html:thead>
+        <html:tbody id="aa-body"/>
+      </html:table>
+    </html:div>
+
+    <hbox pack="end" style="margin-top:10px;">
+      <button label="Cancel" oncommand="AutoAttachResults.cancel()"/>
+      <button id="aa-ok" default="true" oncommand="AutoAttachResults.accept()"/>
+    </hbox>
+  </vbox>
+</window>

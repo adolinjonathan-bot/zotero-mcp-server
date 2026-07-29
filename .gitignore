@@ -1,0 +1,11 @@
+build/
+node_modules/
+*.xpi
+
+# Fixtures are generated from a real library and contain document text and
+# bibliographic metadata. Never commit them.
+test/fixtures*.json
+test/*.local.json
+
+.DS_Store
+Thumbs.db

@@ -1,0 +1,59 @@
+<vbox xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+      xmlns:html="http://www.w3.org/1999/xhtml">
+
+  <groupbox>
+    <label><html:h2>Source folder</html:h2></label>
+    <hbox align="center">
+      <html:input id="autoattach-source-folder" type="text" readonly="true"
+                  style="flex:1; margin-inline-end:6px;"
+                  preference="extensions.zotero.autoattach.sourceFolder"/>
+      <button label="Choose…" oncommand="AutoAttachPrefs.chooseFolder()"/>
+    </hbox>
+    <checkbox label="Include sub-folders"
+              preference="extensions.zotero.autoattach.recurseSubfolders"/>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>What to do with a matched file</html:h2></label>
+    <radiogroup preference="extensions.zotero.autoattach.attachMode">
+      <radio value="stored"
+             label="Store a copy in Zotero (syncs, survives moving the original)"/>
+      <radio value="linked"
+             label="Link to the file where it is (no storage quota used)"/>
+    </radiogroup>
+    <checkbox label="Rename the attached PDF using Zotero's filename template"
+              preference="extensions.zotero.autoattach.renameAfterAttach"/>
+    <checkbox label="Delete the original file after storing a copy"
+              preference="extensions.zotero.autoattach.deleteOriginal"/>
+    <description style="opacity:.7;">
+      Deleting originals is irreversible. It applies only in "store a copy" mode.
+    </description>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Matching</html:h2></label>
+    <checkbox label="Skip items that already have a PDF"
+              preference="extensions.zotero.autoattach.skipItemsWithPdf"/>
+    <hbox align="center">
+      <label value="Attach automatically at or above"/>
+      <html:input type="number" min="50" max="100" style="width:5em;"
+                  preference="extensions.zotero.autoattach.autoThreshold"/>
+      <label value="% confidence"/>
+    </hbox>
+    <hbox align="center">
+      <label value="Offer for review at or above"/>
+      <html:input type="number" min="30" max="99" style="width:5em;"
+                  preference="extensions.zotero.autoattach.reviewThreshold"/>
+      <label value="% confidence"/>
+    </hbox>
+    <hbox align="center">
+      <label value="Pages of each PDF to read"/>
+      <html:input type="number" min="1" max="10" style="width:5em;"
+                  preference="extensions.zotero.autoattach.maxPages"/>
+    </hbox>
+    <description style="opacity:.7;">
+      Reading more pages is slower but helps with title pages that push the DOI
+      onto page 2 or 3.
+    </description>
+  </groupbox>
+</vbox>

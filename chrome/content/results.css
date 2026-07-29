@@ -15,9 +15,16 @@
 
 #aa-tools { margin-bottom: 8px; }
 
+/*
+ * A XUL window sizes itself to its content, so a flex item whose basis is its
+ * own content height simply grows the window until the footer falls off the
+ * screen. The ceiling has to be an explicit length; results.js raises it to
+ * suit the actual screen before any rows are added.
+ */
 #aa-scroll {
   flex: 1 1 auto;
-  min-height: 0;                /* without this a flex column never scrolls */
+  min-height: 160px;
+  max-height: 440px;
   overflow-y: auto;
   overflow-x: hidden;
   border: 1px solid rgba(128, 128, 128, .4);

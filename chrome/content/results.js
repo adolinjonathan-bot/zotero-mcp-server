@@ -40,10 +40,16 @@ var AutoAttachResults = {
 				+ `${totals.skipped === 1 ? "was" : "were"} skipped`);
 		}
 		bits.push("Ticked rows will be attached. Nothing is written until you "
-			+ "press Attach.");
+			+ "press Attach");
 		document.getElementById("aa-sub").textContent = bits.join(". ") + ".";
 
 		const scroll = document.getElementById("aa-scroll");
+
+		// Bound the list to what this screen can actually show, leaving room for
+		// the header, the button row and the window chrome.
+		const avail = (window.screen && window.screen.availHeight) || 900;
+		scroll.style.maxHeight = Math.max(200, Math.min(700, avail - 330)) + "px";
+
 		plan.forEach((row, i) => {
 			const div = this.el("div", "aa-row" + (row.auto ? "" : " review"));
 
@@ -87,6 +93,19 @@ var AutoAttachResults = {
 		});
 
 		this.updateButton();
+
+		// Belt and braces: if the window still ends up taller than the screen,
+		// clamp it and pull it back into view so the buttons cannot be lost.
+		window.setTimeout(() => {
+			const screenH = (window.screen && window.screen.availHeight) || 900;
+			if (window.outerHeight > screenH - 50) {
+				window.resizeTo(window.outerWidth, screenH - 80);
+			}
+			if (window.screenY + window.outerHeight > screenH) {
+				window.moveTo(window.screenX,
+					Math.max(0, Math.round((screenH - window.outerHeight) / 2)));
+			}
+		}, 0);
 	},
 
 	setAll(state) {

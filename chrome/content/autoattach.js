@@ -592,10 +592,17 @@ Zotero.AutoAttach = {
 			},
 			accepted: null,
 		};
+		// Sized against the actual screen: a fixed height taller than the
+		// available area pushes the button row off the bottom edge.
+		const screenH = window.screen?.availHeight || 900;
+		const screenW = window.screen?.availWidth || 1280;
+		const w = Math.max(720, Math.min(980, screenW - 120));
+		const h = Math.max(420, Math.min(680, screenH - 120));
+
 		window.openDialog(
 			"chrome://autoattach/content/results.xhtml",
 			"autoattach-results",
-			"chrome,dialog,modal,centerscreen,resizable,width=940,height=640",
+			`chrome,dialog,modal,centerscreen,resizable,width=${w},height=${h}`,
 			args
 		);
 		return args.accepted;

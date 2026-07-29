@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: `strict_max_version` was 8.*, so installing on Zotero 9 failed with
+  "may be incompatible with this version of Zotero". Now 9.*, and the range is
+  carried in `update.json` so future widening needs no rebuild.
+
 - Fixed: arXiv ID matching never fired. The ID kept its dot (`2403.01234`) while
   the item URL it was compared against was flattened to `…240301234`, so the
   check could not succeed. Both sides are now normalised the same way.

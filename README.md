@@ -1,7 +1,9 @@
 # AutoAttach
 
-A Zotero 7 plugin that attaches downloaded PDFs to the items you already have —
+A Zotero plugin that attaches downloaded PDFs to the items you already have —
 by matching **what is inside the file**, not what it happens to be named.
+
+Requires Zotero 7 or later; developed and tested against Zotero 9.
 
 Existing tools compare your filename to the item title. That fails on
 `1-s2.0-S0140673623.pdf`, on `download (3).pdf`, and on any title you had to
@@ -130,6 +132,20 @@ If you forked this, stamp your repo into the update URLs first:
 ```bash
 node scripts/set-owner.mjs your-username/zotero-autoattach
 ```
+
+## Zotero version compatibility
+
+`manifest.json` declares `strict_min_version` 7.0 and `strict_max_version` 9.*.
+Zotero enforces that range on release builds — install fails outright with
+"may be incompatible with this version of Zotero" if your Zotero is outside it,
+regardless of whether the code would actually work.
+
+Zotero ships major versions quickly. When the next one lands, the range needs
+widening. Because `build/update.json` carries the range too, you can usually do
+that by regenerating and re-uploading `update.json` alone, without cutting a new
+release — assuming the plugin is genuinely still compatible. Test on the beta
+first: **betas ignore `strict_max_version`**, which is what the beta period is
+for.
 
 ## Licence
 

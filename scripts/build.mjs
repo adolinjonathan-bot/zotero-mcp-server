@@ -169,10 +169,15 @@ fs.writeFileSync(path.join(build, "update.json"), JSON.stringify({
 				update_link:
 					`https://github.com/${repo}/releases/download/v${version}/${xpiName}`,
 				update_hash: `sha256:${sha}`,
+				// Carrying the range here means compatibility with a newly
+				// released Zotero can be widened by regenerating update.json
+				// alone, without shipping a new build.
 				applications: {
 					zotero: {
 						strict_min_version:
 							manifest.applications.zotero.strict_min_version,
+						strict_max_version:
+							manifest.applications.zotero.strict_max_version,
 					},
 				},
 			}],

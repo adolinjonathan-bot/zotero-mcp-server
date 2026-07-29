@@ -1,0 +1,103 @@
+# Checks and releases for plugins/pdf-file-attacher.
+#
+# GitHub only reads workflows from .github/workflows at the repository root, so
+# a workflow committed inside a plugin directory never runs. This one lives at
+# the root and reaches down into the plugin instead.
+#
+# No `paths` filter on push: a paths filter is evaluated against the pushed
+# commits, so combining it with a tag trigger silently stops releases from
+# firing. The job is small enough that running it on every push to main is
+# cheaper than that failure mode.
+
+name: pdf-file-attacher
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths: ["plugins/pdf-file-attacher/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: plugins/pdf-file-attacher
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax check
+        run: |
+          for f in bootstrap.js prefs.js chrome/content/*.js scripts/*.mjs test/*.mjs; do
+            node --check "$f"
+          done
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+
+      # The review dialog shipped blank twice. This fails the build if dialog
+      # markup reaches for XUL widgets, or a dialog script for a bare Zotero.
+      - name: Dialog scope check
+        run: node test/check-dialog-scope.mjs
+
+      - name: Matcher regression test
+        run: node test/verify-scoring.mjs test/fixtures.sample.json test/expected.sample.json
+
+      - name: Build XPI
+        run: node scripts/build.mjs --owner "${{ github.repository }}"
+
+      - name: Verify archive uses forward slashes
+        run: |
+          unzip -l build/*.xpi
+          if unzip -l build/*.xpi | grep -q '\\'; then
+            echo "::error::XPI contains backslash entry names"
+            exit 1
+          fi
+          unzip -p build/*.xpi manifest.json > /dev/null
+
+  release:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check tag matches manifest version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          MAN=$(node -p "require('./manifest.json').version")
+          if [ "$TAG" != "$MAN" ]; then
+            echo "::error::tag v$TAG does not match manifest.json version $MAN"
+            exit 1
+          fi
+
+      - name: Build XPI
+        run: node scripts/build.mjs --owner "${{ github.repository }}"
+
+      # softprops resolves paths from the workspace root, not working-directory.
+      - name: Publish versioned release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: plugins/pdf-file-attacher/build/autoattach-*.xpi
+          generate_release_notes: true
+
+      # Zotero polls one stable URL for the update manifest, so update.json lives
+      # on a permanent "release" tag that is overwritten on every version.
+      - name: Publish update manifest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release
+          name: Update manifest
+          body: "Auto-update manifest for AutoAttach. Do not delete this release."
+          files: plugins/pdf-file-attacher/build/update.json

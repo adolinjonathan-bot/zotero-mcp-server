@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { TAG_PREFIX, UPDATE_TAG } from "./tags.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const build = path.join(root, "build");
@@ -130,19 +131,6 @@ const manifest = JSON.parse(
 	fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 const version = manifest.version;
 const addonID = manifest.applications.zotero.id;
-
-/*
- * This plugin shares one repository - and therefore one tag namespace and one
- * releases list - with the MCP server and anything else added later. A bare
- * "v0.2.2" tag is indistinguishable from a release of any of them, and reads on
- * the releases page as though the whole toolkit went backwards from 1.0.0.
- *
- * Every tag this plugin owns is therefore prefixed. UPDATE_TAG is a permanent
- * tag carrying only update.json, overwritten on each version, because Zotero
- * needs one URL that never moves; it must match manifest.json's update_url.
- */
-const TAG_PREFIX = "pdf-file-attacher-v";
-const UPDATE_TAG = "pdf-file-attacher-update";
 
 const ownerArg = process.argv.indexOf("--owner");
 const repo = ownerArg > -1

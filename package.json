@@ -15,7 +15,8 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "verify": "npm run verify --workspaces --if-present"
+    "verify": "npm run verify --workspaces --if-present",
+    "release:plugin": "node scripts/release-plugin.mjs"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,245 @@
+#!/usr/bin/env node
+/*
+ * Publishes a Zotero plugin release with the GitHub CLI, doing locally exactly
+ * what .github/workflows/plugin-*.yml does in CI. It exists so releasing never
+ * depends on Actions being available.
+ *
+ *   node scripts/release-plugin.mjs pdf-file-attacher
+ *   node scripts/release-plugin.mjs pdf-file-attacher --dry-run
+ *
+ * Two releases go out, and the order matters: update.json embeds the download
+ * URL of the versioned release, so that release must exist first.
+ *
+ *   <prefix>v<version>   the .xpi people download
+ *   <update tag>         update.json only, overwritten every release, never
+ *                        deleted, because Zotero polls it at a fixed URL
+ */
+
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+const args = process.argv.slice(2);
+const dryRun = args.includes("--dry-run");
+const pluginName = args.find(a => !a.startsWith("--")) || "pdf-file-attacher";
+const pluginDir = path.join(root, "plugins", pluginName);
+
+function die(msg, hint) {
+	console.error(`\n  ${msg}`);
+	if (hint) console.error(`  ${hint}`);
+	process.exit(1);
+}
+
+function run(cmd, cmdArgs, opts = {}) {
+	return execFileSync(cmd, cmdArgs, {
+		encoding: "utf8",
+		stdio: opts.capture ? ["ignore", "pipe", "pipe"] : "inherit",
+		cwd: opts.cwd || root,
+	});
+}
+
+/* Returns null instead of throwing, for the "does this exist yet" checks. */
+function tryRun(cmd, cmdArgs, opts = {}) {
+	try {
+		return run(cmd, cmdArgs, { ...opts, capture: true });
+	}
+	catch {
+		return null;
+	}
+}
+
+function step(n, text) {
+	console.log(`\n[${n}] ${text}`);
+}
+
+// ------------------------------------------------------------ preflight ----
+
+if (!fs.existsSync(pluginDir)) {
+	die(`no plugin at plugins/${pluginName}`,
+		`available: ${fs.readdirSync(path.join(root, "plugins"))
+			.filter(d => fs.statSync(path.join(root, "plugins", d)).isDirectory())
+			.join(", ")}`);
+}
+
+// A bare Windows path is not a valid module specifier; it must be a file: URL.
+const { TAG_PREFIX, UPDATE_TAG } = await import(
+	pathToFileURL(path.join(pluginDir, "scripts", "tags.mjs")).href);
+
+const manifest = JSON.parse(
+	fs.readFileSync(path.join(pluginDir, "manifest.json"), "utf8"));
+const version = manifest.version;
+const tag = `${TAG_PREFIX}${version}`;
+
+step(1, "Preflight");
+
+/*
+ * A dry run still checks the tree, the build and the three cross-references,
+ * none of which need gh. Refusing to run at all without it would make the one
+ * mode that is safe to run anywhere the one mode you cannot use.
+ */
+const hasGh = !!tryRun("gh", ["--version"], { capture: true });
+if (!hasGh) {
+	if (!dryRun) {
+		die("the GitHub CLI (gh) is not installed.",
+			"winget install --id GitHub.cli   (then: gh auth login)");
+	}
+	console.log("    gh       not installed - skipping publish checks");
+}
+else if (!tryRun("gh", ["auth", "status"], { capture: true })) {
+	if (!dryRun) die("gh is installed but not signed in.", "gh auth login");
+	console.log("    gh       not signed in - skipping publish checks");
+}
+
+// Releasing code that is not on the remote produces a release whose tag points
+// at a commit nobody else can fetch.
+const dirty = run("git", ["status", "--porcelain"], { capture: true }).trim();
+if (dirty) {
+	die("the working tree has uncommitted changes.",
+		"commit or stash them first - a release must be reproducible from the tag.");
+}
+
+run("git", ["fetch", "origin", "--quiet"], { capture: true });
+const ahead = run("git",
+	["rev-list", "--count", "origin/main..HEAD"], { capture: true }).trim();
+if (ahead !== "0") {
+	die(`HEAD is ${ahead} commit(s) ahead of origin/main.`,
+		"git push origin main");
+}
+
+// gh is authoritative, but the origin URL gives the same answer without it,
+// which keeps --dry-run useful on a machine that has never seen gh.
+const repo = (hasGh
+	&& tryRun("gh", ["repo", "view", "--json", "nameWithOwner",
+		"-q", ".nameWithOwner"], { capture: true })?.trim())
+	|| run("git", ["remote", "get-url", "origin"], { capture: true })
+		.trim()
+		.replace(/^.*github\.com[:/]/, "")
+		.replace(/\.git$/, "");
+
+if (!repo.includes("/")) {
+	die(`could not work out the GitHub repo from origin (${repo})`);
+}
+
+console.log(`    repo     ${repo}`);
+console.log(`    plugin   ${pluginName} ${version}`);
+console.log(`    tag      ${tag}`);
+console.log(`    manifest ${UPDATE_TAG}`);
+
+// ---------------------------------------------------------------- build ----
+
+step(2, "Build");
+run("node", [path.join(pluginDir, "scripts", "build.mjs"), "--owner", repo],
+	{ cwd: pluginDir });
+
+const buildDir = path.join(pluginDir, "build");
+const xpiName = fs.readdirSync(buildDir).find(f => f.endsWith(".xpi"));
+if (!xpiName) die("build produced no .xpi");
+const xpiPath = path.join(buildDir, xpiName);
+const updatePath = path.join(buildDir, "update.json");
+
+// ----------------------------------------------------------- self-check ----
+
+/*
+ * Zotero rejects an update whose hash disagrees with the file, and does it
+ * quietly - the update simply never appears. Nothing downstream catches that,
+ * so it is checked here before anything is published.
+ */
+step(3, "Verify the three references agree");
+
+const update = JSON.parse(fs.readFileSync(updatePath, "utf8"));
+const entry = update.addons[manifest.applications.zotero.id]?.updates?.[0];
+if (!entry) die(`update.json has no entry for ${manifest.applications.zotero.id}`);
+
+const actualHash = createHash("sha256")
+	.update(fs.readFileSync(xpiPath)).digest("hex");
+if (entry.update_hash !== `sha256:${actualHash}`) {
+	die("update.json's hash does not match the built .xpi.");
+}
+if (!entry.update_link.includes(`/download/${tag}/${xpiName}`)) {
+	die(`update_link does not point at ${tag}/${xpiName}`,
+		`got: ${entry.update_link}`);
+}
+const updateUrl = manifest.applications.zotero.update_url;
+if (!updateUrl.includes(`/download/${UPDATE_TAG}/update.json`)) {
+	die(`manifest.json update_url does not point at ${UPDATE_TAG}`,
+		`got: ${updateUrl}`);
+}
+if (entry.version !== version) {
+	die(`update.json says ${entry.version}, manifest says ${version}`);
+}
+
+console.log(`    xpi      ${xpiName} (${(fs.statSync(xpiPath).size / 1024).toFixed(1)} KB)`);
+console.log(`    sha256   ${actualHash}`);
+console.log(`    link     ${entry.update_link}`);
+console.log("    all three references agree");
+
+if (dryRun) {
+	console.log("\n  --dry-run: nothing published. Would have:");
+	console.log(`    git tag -a ${tag} && git push origin ${tag}`);
+	console.log(`    gh release create ${tag} ${xpiName}`);
+	console.log(`    gh release create|upload ${UPDATE_TAG} update.json`);
+	process.exit(0);
+}
+
+// ------------------------------------------------------------------ tag ----
+
+step(4, `Tag ${tag}`);
+
+if (tryRun("git", ["rev-parse", "-q", "--verify", `refs/tags/${tag}`], { capture: true })) {
+	console.log("    local tag already exists, reusing");
+}
+else {
+	run("git", ["-c", "user.name=Jonathan Adolin",
+		"-c", "user.email=adolinjonathan@gmail.com",
+		"tag", "-a", tag, "-m", `${manifest.name} ${version}`]);
+	console.log("    created");
+}
+
+const remoteTag = run("git", ["ls-remote", "--tags", "origin", tag],
+	{ capture: true }).trim();
+if (remoteTag) {
+	console.log("    already on origin");
+}
+else {
+	run("git", ["push", "origin", tag]);
+}
+
+// -------------------------------------------------------------- release ----
+
+step(5, "Publish the download release");
+
+if (tryRun("gh", ["release", "view", tag], { capture: true })) {
+	console.log("    release exists, replacing the asset");
+	run("gh", ["release", "upload", tag, xpiPath, "--clobber"]);
+}
+else {
+	run("gh", ["release", "create", tag, xpiPath,
+		"--title", `${manifest.name} (Zotero plugin) ${version}`,
+		"--generate-notes"]);
+}
+
+step(6, "Publish the update manifest");
+
+if (tryRun("gh", ["release", "view", UPDATE_TAG], { capture: true })) {
+	console.log("    manifest release exists, overwriting update.json");
+	run("gh", ["release", "upload", UPDATE_TAG, updatePath, "--clobber"]);
+}
+else {
+	run("gh", ["release", "create", UPDATE_TAG, updatePath,
+		"--target", "main",
+		"--title", `${manifest.name} update manifest`,
+		"--notes", `Auto-update manifest for the ${manifest.name} Zotero plugin. `
+			+ "Overwritten on every release. Do not delete."]);
+}
+
+// ----------------------------------------------------------------- done ----
+
+console.log(`\n  Released ${manifest.name} ${version}\n`);
+console.log(`  Download  https://github.com/${repo}/releases/tag/${tag}`);
+console.log(`  Manifest  ${updateUrl}`);
+console.log("\n  Check Zotero can see it:");
+console.log(`    curl -sL ${updateUrl}`);

@@ -57,9 +57,34 @@ releases:
   updates, so it must never be deleted, and it must match `update_url` in
   `manifest.json`.
 
-The tag prefix is defined once, in the plugin's `scripts/build.mjs`, which uses
-it to generate the `update_link` inside `update.json`. Change it there and the
-workflow and manifest must follow.
+The tag names are defined once, in the plugin's `scripts/tags.mjs`. Both the
+build and the release script read them from there. Change them and the
+workflow trigger and `manifest.json`'s `update_url` must follow.
+
+## Releasing without CI
+
+Actions is not required. `scripts/release-plugin.mjs` does the same work from
+your machine through the [GitHub CLI](https://cli.github.com):
+
+```bash
+npm run release:plugin -- pdf-file-attacher --dry-run
+```
+
+```bash
+npm run release:plugin -- pdf-file-attacher
+```
+
+It refuses to run on a dirty tree or on commits you have not pushed — a release
+whose tag points at a commit nobody can fetch is worse than no release — then
+builds, tags, pushes, and publishes both releases.
+
+Before publishing it checks the three references that must agree and never fail
+loudly on their own: the git tag, the `update_link` inside `update.json`, and
+the `.xpi`'s actual SHA-256. Zotero does not report a hash mismatch; the update
+simply never appears.
+
+`--dry-run` publishes nothing and needs no GitHub CLI, so it works as a
+standalone check that a version is consistent and ready.
 
 Workflows live at the repository root, not inside the plugin directory: GitHub
 only reads `.github/workflows` from the root, so a workflow committed alongside

@@ -280,7 +280,13 @@ async function api(method, url, { body, raw, contentType } = {}) {
 	return res.status === 204 ? {} : res.json();
 }
 
-async function publish({ tag: relTag, title, notes, file, target }) {
+/*
+ * `latest: false` matters. Both gh and the REST API mark a newly created
+ * release as Latest by default, and the update manifest is published second, so
+ * without this it takes the badge - putting a machine-readable JSON file at the
+ * top of the repository instead of the thing people actually install.
+ */
+async function publish({ tag: relTag, title, notes, file, target, latest = true }) {
 	const name = path.basename(file);
 
 	if (hasGh) {
@@ -293,6 +299,7 @@ async function publish({ tag: relTag, title, notes, file, target }) {
 			if (target) create.push("--target", target);
 			if (notes) create.push("--notes", notes);
 			else create.push("--generate-notes");
+			create.push(`--latest=${latest}`);
 			run("gh", create);
 		}
 		return;
@@ -305,6 +312,8 @@ async function publish({ tag: relTag, title, notes, file, target }) {
 			body: {
 				tag_name: relTag,
 				name: title,
+				// The API takes this as a string, not a boolean.
+				make_latest: latest ? "true" : "false",
 				...(target ? { target_commitish: target } : {}),
 				...(notes ? { body: notes } : { generate_release_notes: true }),
 			},
@@ -342,6 +351,8 @@ await publish({
 	notes: `Auto-update manifest for the ${manifest.name} Zotero plugin. `
 		+ "Overwritten on every release. Do not delete.",
 	file: updatePath,
+	// Machine-facing: it must never be the release a visitor lands on.
+	latest: false,
 });
 
 // ----------------------------------------------------------------- done ----

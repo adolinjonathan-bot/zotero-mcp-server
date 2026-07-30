@@ -81,17 +81,25 @@ step(1, "Preflight");
  * none of which need gh. Refusing to run at all without it would make the one
  * mode that is safe to run anywhere the one mode you cannot use.
  */
-const hasGh = !!tryRun("gh", ["--version"], { capture: true });
-if (!hasGh) {
-	if (!dryRun) {
-		die("the GitHub CLI (gh) is not installed.",
-			"winget install --id GitHub.cli   (then: gh auth login)");
-	}
-	console.log("    gh       not installed - skipping publish checks");
-}
-else if (!tryRun("gh", ["auth", "status"], { capture: true })) {
-	if (!dryRun) die("gh is installed but not signed in.", "gh auth login");
-	console.log("    gh       not signed in - skipping publish checks");
+/*
+ * Either transport will do. gh is preferred when present and signed in;
+ * otherwise a token in the environment is enough, which is the path that works
+ * on a machine where software cannot be installed. The token is read from the
+ * environment only - never a file, never an argument, so it stays out of the
+ * repository and out of shell history.
+ */
+const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
+
+const hasGh = !!tryRun("gh", ["--version"], { capture: true })
+	&& !!tryRun("gh", ["auth", "status"], { capture: true });
+
+if (hasGh) console.log("    auth     gh");
+else if (token) console.log("    auth     GITHUB_TOKEN");
+else if (dryRun) console.log("    auth     none (dry run needs none)");
+else {
+	die("no way to authenticate to GitHub.",
+		"either sign in with `gh auth login`, or set GITHUB_TOKEN to a token "
+		+ "with Contents: read and write on this repository.");
 }
 
 // Releasing code that is not on the remote produces a release whose tag points
@@ -180,8 +188,8 @@ console.log("    all three references agree");
 if (dryRun) {
 	console.log("\n  --dry-run: nothing published. Would have:");
 	console.log(`    git tag -a ${tag} && git push origin ${tag}`);
-	console.log(`    gh release create ${tag} ${xpiName}`);
-	console.log(`    gh release create|upload ${UPDATE_TAG} update.json`);
+	console.log(`    publish ${tag} with ${xpiName}`);
+	console.log(`    publish ${UPDATE_TAG} with update.json`);
 	process.exit(0);
 }
 
@@ -210,31 +218,100 @@ else {
 
 // -------------------------------------------------------------- release ----
 
-step(5, "Publish the download release");
+/*
+ * Two transports for the same two operations. gh is nicer when it is there, but
+ * it needs an install, and a managed machine may not allow one. The REST path
+ * needs nothing that Node 18 does not already ship - fetch is built in - so a
+ * token in the environment is enough.
+ */
 
-if (tryRun("gh", ["release", "view", tag], { capture: true })) {
-	console.log("    release exists, replacing the asset");
-	run("gh", ["release", "upload", tag, xpiPath, "--clobber"]);
+const API = "https://api.github.com";
+const UPLOADS = "https://uploads.github.com";
+
+async function api(method, url, { body, raw, contentType } = {}) {
+	const res = await fetch(url.startsWith("http") ? url : API + url, {
+		method,
+		headers: {
+			authorization: `Bearer ${token}`,
+			accept: "application/vnd.github+json",
+			"x-github-api-version": "2022-11-28",
+			"user-agent": "zotero-toolkit-release-script",
+			...(contentType ? { "content-type": contentType } : {}),
+		},
+		body: raw || (body ? JSON.stringify(body) : undefined),
+	});
+	if (res.status === 404) return null;
+	if (!res.ok) {
+		// The token is never echoed; GitHub's message is enough to act on.
+		die(`GitHub API ${res.status} on ${method} ${url}`,
+			(await res.text()).slice(0, 300));
+	}
+	return res.status === 204 ? {} : res.json();
 }
-else {
-	run("gh", ["release", "create", tag, xpiPath,
-		"--title", `${manifest.name} (Zotero plugin) ${version}`,
-		"--generate-notes"]);
+
+async function publish({ tag: relTag, title, notes, file, target }) {
+	const name = path.basename(file);
+
+	if (hasGh) {
+		if (tryRun("gh", ["release", "view", relTag], { capture: true })) {
+			console.log("    release exists, replacing the asset");
+			run("gh", ["release", "upload", relTag, file, "--clobber"]);
+		}
+		else {
+			const create = ["release", "create", relTag, file, "--title", title];
+			if (target) create.push("--target", target);
+			if (notes) create.push("--notes", notes);
+			else create.push("--generate-notes");
+			run("gh", create);
+		}
+		return;
+	}
+
+	let release = await api("GET", `/repos/${repo}/releases/tags/${relTag}`);
+
+	if (!release) {
+		release = await api("POST", `/repos/${repo}/releases`, {
+			body: {
+				tag_name: relTag,
+				name: title,
+				...(target ? { target_commitish: target } : {}),
+				...(notes ? { body: notes } : { generate_release_notes: true }),
+			},
+		});
+		console.log("    created release");
+	}
+	else {
+		console.log("    release exists, replacing the asset");
+		// Uploading a duplicate name 422s, so the old asset goes first. This is
+		// what gh's --clobber does.
+		for (const a of release.assets.filter(a => a.name === name)) {
+			await api("DELETE", `/repos/${repo}/releases/assets/${a.id}`);
+		}
+	}
+
+	await api("POST",
+		`${UPLOADS}/repos/${repo}/releases/${release.id}/assets`
+			+ `?name=${encodeURIComponent(name)}`,
+		{ raw: fs.readFileSync(file), contentType: "application/octet-stream" });
+	console.log(`    uploaded ${name}`);
 }
+
+step(5, "Publish the download release");
+await publish({
+	tag,
+	title: `${manifest.name} (Zotero plugin) ${version}`,
+	file: xpiPath,
+});
 
 step(6, "Publish the update manifest");
-
-if (tryRun("gh", ["release", "view", UPDATE_TAG], { capture: true })) {
-	console.log("    manifest release exists, overwriting update.json");
-	run("gh", ["release", "upload", UPDATE_TAG, updatePath, "--clobber"]);
-}
-else {
-	run("gh", ["release", "create", UPDATE_TAG, updatePath,
-		"--target", "main",
-		"--title", `${manifest.name} update manifest`,
-		"--notes", `Auto-update manifest for the ${manifest.name} Zotero plugin. `
-			+ "Overwritten on every release. Do not delete."]);
-}
+await publish({
+	tag: UPDATE_TAG,
+	title: `${manifest.name} update manifest`,
+	target: "main",
+	notes: `Auto-update manifest for the ${manifest.name} Zotero plugin. `
+		+ "Overwritten on every release. Do not delete.",
+	file: updatePath,
+});
 
 // ----------------------------------------------------------------- done ----
 

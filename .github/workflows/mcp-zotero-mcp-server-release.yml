@@ -1,0 +1,70 @@
+# Releases for mcp/zotero-mcp-server.
+#
+# Mirrors plugin-pdf-file-attacher.yml. This repository publishes several
+# products into one releases list and one tag namespace, so every releasable
+# thing owns a tag prefix and names itself in its release title. A bare "v1.1.0"
+# here would be indistinguishable from a plugin release.
+#
+# The existing v1.0.0 tag predates this scheme and is deliberately left alone:
+# a published tag's URLs should not be broken to tidy up a convention.
+#
+# Routine checks live in ci.yml, which runs the full OS/Node matrix on main.
+# This workflow re-runs a single-platform build and verify as a release gate
+# rather than duplicating that matrix on every tag.
+
+name: zotero-mcp-server release
+
+on:
+  push:
+    tags: ["zotero-mcp-server-v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Check tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#zotero-mcp-server-v}"
+          PKG=$(node -p "require('./mcp/zotero-mcp-server/package.json').version")
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::tag zotero-mcp-server-v$TAG does not match package.json version $PKG"
+            exit 1
+          fi
+          echo "MCP_VERSION=$TAG" >> "$GITHUB_ENV"
+
+      # One install from the root covers every workspace.
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # Completes a real MCP handshake over stdio and checks all 12 tool
+      # schemas. Needs no credentials, so it gates the release safely.
+      - name: Verify
+        run: npm run verify
+
+      # Ships a tarball so users can install without a toolchain:
+      #   npm i -g zotero-mcp-server-<version>.tgz
+      # which puts both the server and the read-only CLI on PATH. v1.0.0 had no
+      # assets at all, so installing meant cloning and building by hand.
+      - name: Pack tarball
+        working-directory: mcp/zotero-mcp-server
+        run: npm pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Zotero MCP Server ${{ env.MCP_VERSION }}"
+          files: release-assets/*.tgz
+          generate_release_notes: true

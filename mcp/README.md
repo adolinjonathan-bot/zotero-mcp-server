@@ -14,3 +14,32 @@ npm install        # once, covers every package
 npm run build
 npm run verify
 ```
+
+## Cutting a release
+
+Bump `version` in the server's `package.json`, commit, then push a tag prefixed
+with the package name:
+
+```bash
+git tag zotero-mcp-server-v1.1.0 && git push origin zotero-mcp-server-v1.1.0
+```
+
+`.github/workflows/mcp-zotero-mcp-server-release.yml` refuses the tag if it
+disagrees with `package.json`, installs, builds, runs `verify`, then publishes a
+release titled *Zotero MCP Server 1.1.0* with an installable tarball attached:
+
+```bash
+npm i -g zotero-mcp-server-1.1.0.tgz    # puts the server and zotero-cli on PATH
+```
+
+### Why tags are prefixed
+
+This repository publishes several products — this server, each plugin under
+[`../plugins`](../plugins) — into a **single** releases list and a single tag
+namespace, because GitHub has no per-directory release stream. A bare `v1.1.0`
+is indistinguishable from a plugin release, so every releasable thing owns a
+prefix and names itself in its release title.
+
+The existing `v1.0.0` tag predates this convention and is left as it is:
+retagging would break the URLs of a release that is already public. It is also
+the only release with no assets — installing it means cloning and building.

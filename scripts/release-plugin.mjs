@@ -88,18 +88,49 @@ step(1, "Preflight");
  * environment only - never a file, never an argument, so it stays out of the
  * repository and out of shell history.
  */
-const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
+/*
+ * A token file exists for the case where whoever holds the token cannot run
+ * this script, and whoever runs it must not see the token. The file is read,
+ * never printed, and git-ignored; the script refuses to run if git is tracking
+ * it, so it cannot be committed by accident. Delete it when the release is out.
+ *
+ * Notepad appends .txt unless you fight it, so both spellings are accepted.
+ */
+const TOKEN_FILES = [".github-token", ".github-token.txt", "github-token.txt"];
+
+function readToken() {
+	const fromEnv = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+	if (fromEnv) return { value: fromEnv.trim(), source: "environment" };
+
+	for (const name of TOKEN_FILES) {
+		const p = path.join(root, name);
+		if (!fs.existsSync(p)) continue;
+
+		if (tryRun("git", ["ls-files", "--error-unmatch", name], { capture: true })) {
+			die(`${name} is tracked by git.`,
+				"a credential must never be committed - remove it from the index "
+				+ "before using it: git rm --cached " + name);
+		}
+		const value = fs.readFileSync(p, "utf8").trim();
+		if (!value) die(`${name} is empty.`);
+		return { value, source: name };
+	}
+	return { value: "", source: null };
+}
+
+const { value: token, source: tokenSource } = readToken();
 
 const hasGh = !!tryRun("gh", ["--version"], { capture: true })
 	&& !!tryRun("gh", ["auth", "status"], { capture: true });
 
+// Only ever the source is printed, never the value.
 if (hasGh) console.log("    auth     gh");
-else if (token) console.log("    auth     GITHUB_TOKEN");
+else if (token) console.log(`    auth     token from ${tokenSource}`);
 else if (dryRun) console.log("    auth     none (dry run needs none)");
 else {
 	die("no way to authenticate to GitHub.",
-		"either sign in with `gh auth login`, or set GITHUB_TOKEN to a token "
-		+ "with Contents: read and write on this repository.");
+		"sign in with `gh auth login`, set GITHUB_TOKEN, or put a token with "
+		+ "Contents: read and write into " + TOKEN_FILES[0]);
 }
 
 // Releasing code that is not on the remote produces a release whose tag points

@@ -11,6 +11,9 @@ build/
 .env
 *.local
 .claude.json
+.github-token
+.github-token.txt
+github-token.txt
 
 # OS / editor noise
 Thumbs.db

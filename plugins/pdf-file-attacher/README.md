@@ -32,6 +32,9 @@ second item scored almost as well.
 2. Zotero → **Tools → Plugins** → gear icon → **Install Plugin From File…**
 3. Pick the `.xpi`. No restart needed.
 
+![The Zotero plugin manager with AutoAttach installed and
+enabled](docs/screenshots/plugins-manager.png)
+
 Updates arrive automatically through Zotero's plugin updater.
 
 ## Use
@@ -51,8 +54,16 @@ Set your downloads folder once in **Edit → Settings → AutoAttach**, then:
 | Tools menu | **AutoAttach: Export Change History…** | every change ever made, as one CSV |
 | Tools menu | **AutoAttach: Open Reports Folder** | the per-run CSV reports |
 
+Per-item commands live on the right-click menu — the three that use the network
+carry a globe icon and an **Online** label:
+
 ![The item context menu, with the three online commands carrying a globe icon
 and an Online label](docs/screenshots/item-menu.png)
+
+Whole-library commands, undo and the reports live under **Tools**:
+
+![The Tools menu, showing AutoAttach, Undo a Run, Export Change History and Open
+Reports Folder](docs/screenshots/tools-menu.png)
 
 Each command runs on its own and ends in the same review dialog. Commands that
 use the internet carry a globe icon and an **Online** label in the menu, and

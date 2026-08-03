@@ -35,6 +35,14 @@ the evidence it was made on, and nothing is written until you confirm:
 each row showing its score and the evidence behind
 it](plugins/pdf-file-attacher/docs/screenshots/review-matches.png)](plugins/pdf-file-attacher/)
 
+It runs inside Zotero, and every command ends in that same reviewed dialog:
+
+[![The review dialog open over the Zotero library
+window](plugins/pdf-file-attacher/docs/screenshots/in-zotero.png)](plugins/pdf-file-attacher/)
+
+[![The item context menu, with the online commands carrying a globe icon and an
+Online label](plugins/pdf-file-attacher/docs/screenshots/item-menu.png)](plugins/pdf-file-attacher/)
+
 Two different integration points, deliberately:
 
 - **MCP servers** talk to the Zotero **Web API** over HTTPS. They work from any

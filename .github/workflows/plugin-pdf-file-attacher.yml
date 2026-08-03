@@ -45,8 +45,38 @@ jobs:
       - name: Dialog scope check
         run: node test/check-dialog-scope.mjs
 
+      # Same failure class as the blank dialog: a chrome resource that resolves
+      # to nothing, silently. Also rejects CSS system colours in menu icons,
+      # which have no document to resolve against and paint black.
+      - name: Asset check
+        run: node test/check-assets.mjs
+
       - name: Matcher regression test
         run: node test/verify-scoring.mjs test/fixtures.sample.json test/expected.sample.json
+
+      - name: Title & abstract checks
+        run: node test/verify-abstracts.mjs
+
+      - name: Language identification
+        run: node test/verify-language.mjs
+
+      - name: Undo planner
+        run: node test/verify-journal.mjs
+
+      - name: CSV report
+        run: node test/verify-report.mjs
+
+      # The three network commands. Offline and deterministic here; each takes
+      # a --live flag locally to check the real APIs still return the shape
+      # they depend on, which CI deliberately does not exercise.
+      - name: DOI lookup
+        run: node test/verify-dois.mjs
+
+      - name: Retraction screening
+        run: node test/verify-retractions.mjs
+
+      - name: Abstracts against the publishers
+        run: node test/verify-authority.mjs
 
       - name: Build XPI
         run: node scripts/build.mjs --owner "${{ github.repository }}"

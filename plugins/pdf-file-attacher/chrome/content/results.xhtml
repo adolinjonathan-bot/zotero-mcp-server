@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Review dialog.
+  Shared review dialog.
+
+  Every AutoAttach command ends here: a scored list, evidence for each row, and
+  nothing written until the user presses the primary button. The document is
+  deliberately generic - the caller supplies a `spec` (title, verb, column
+  headings, legend wording) and generic rows, so a new command needs no new
+  markup. See AutoAttach.present().
 
   HTML-rooted, matching Zotero's own citationDialog.xhtml rather than the older
   XUL <window> dialogs. XUL widgets (<button label="">, <description>, <vbox
@@ -14,7 +20,7 @@
 -->
 <html xmlns="http://www.w3.org/1999/xhtml" id="aa-dialog">
 <head>
-	<title>AutoAttach — review matches</title>
+	<title>AutoAttach</title>
 	<link rel="stylesheet" href="chrome://global/skin/global.css"/>
 	<link rel="stylesheet" href="chrome://autoattach/content/results.css"/>
 	<script src="chrome://autoattach/content/results.js"/>
@@ -24,6 +30,16 @@
 	<header id="aa-head">
 		<div id="aa-summary"></div>
 		<div id="aa-sub"></div>
+		<!--
+		  Shown only when the run that produced this plan made network requests.
+		  The dialog adds .on and fills in the sources and count; a run that
+		  stayed local never displays it, so its presence is meaningful.
+		-->
+		<span id="aa-online">
+			<img src="chrome://autoattach/content/globe.svg" alt=""/>
+			<b>Online</b>
+			<span class="aa-sources"></span>
+		</span>
 	</header>
 
 	<div id="aa-tools">
@@ -33,12 +49,19 @@
 		<span id="aa-legend"><span class="aa-swatch"></span>needs a look</span>
 	</div>
 
+	<div id="aa-cols">
+		<span class="aa-col-pad"></span>
+		<span id="aa-col-score">Score</span>
+		<span id="aa-col-left"></span>
+		<span id="aa-col-right"></span>
+	</div>
+
 	<div id="aa-scroll"></div>
 
 	<footer id="aa-foot">
 		<span id="aa-count"></span>
 		<button type="button" id="aa-cancel">Cancel</button>
-		<button type="button" id="aa-ok" class="aa-primary">Attach</button>
+		<button type="button" id="aa-ok" class="aa-primary">OK</button>
 	</footer>
 </body>
 </html>

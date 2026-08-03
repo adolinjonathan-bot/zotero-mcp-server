@@ -26,6 +26,15 @@ zotero-toolkit/
 └── docs/                     # cross-package documentation
 ```
 
+[**AutoAttach**](plugins/pdf-file-attacher/) matches downloaded PDFs to the items
+you already have by reading what is inside each file — DOI, arXiv ID, embedded
+metadata, first-page text — rather than comparing filenames. Every match carries
+the evidence it was made on, and nothing is written until you confirm:
+
+[![The AutoAttach review dialog: 171 PDFs scanned against 268 items, 146 matches,
+each row showing its score and the evidence behind
+it](plugins/pdf-file-attacher/docs/screenshots/review-matches.png)](plugins/pdf-file-attacher/)
+
 Two different integration points, deliberately:
 
 - **MCP servers** talk to the Zotero **Web API** over HTTPS. They work from any

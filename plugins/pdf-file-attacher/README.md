@@ -16,6 +16,14 @@ matching would have found 7. AutoAttach found 64 of the 65 items missing full
 text — 17 by DOI, 40 by locating the item's title in the document body, 7 by
 filename.
 
+![The review dialog: 171 PDFs scanned against 268 items, 146 matches, each row
+showing its score and the evidence behind it](docs/screenshots/review-matches.png)
+
+Every proposed match carries the evidence it was made on, and nothing is written
+until you press **Attach**. The header says plainly what the run could not do —
+here, one scanned PDF with no text layer, and four rows left unticked because a
+second item scored almost as well.
+
 ## Install
 
 1. Download `autoattach-x.y.z.xpi` from
@@ -42,6 +50,9 @@ Set your downloads folder once in **Edit → Settings → AutoAttach**, then:
 | Tools menu | **AutoAttach: Undo a Run…** | reverses what an earlier run changed |
 | Tools menu | **AutoAttach: Export Change History…** | every change ever made, as one CSV |
 | Tools menu | **AutoAttach: Open Reports Folder** | the per-run CSV reports |
+
+![The item context menu, with the three online commands carrying a globe icon
+and an Online label](docs/screenshots/item-menu.png)
 
 Each command runs on its own and ends in the same review dialog. Commands that
 use the internet carry a globe icon and an **Online** label in the menu, and
@@ -227,6 +238,10 @@ DOI, and DOIs OpenAlex has no record of, are listed alongside the retractions
 rather than quietly dropped; a screening pass that omits them reads as a clean
 bill of health. The only items not listed are the ones that came back sound,
 and you're told how many there were.
+
+![The retraction check: 176 DOIs checked, none retracted, 96 unverifiable — each
+one listed with the reason it could not be
+checked](docs/screenshots/retraction-check.png)
 
 Nothing is repaired — a retraction isn't damage to be fixed. The one action
 offered is tagging the item **Retracted** so it's visible and filterable in your

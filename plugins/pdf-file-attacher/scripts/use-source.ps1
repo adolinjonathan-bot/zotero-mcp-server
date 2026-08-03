@@ -18,8 +18,42 @@
 
 $ErrorActionPreference = "Stop"
 
-$prof    = "$env:APPDATA\Zotero\Zotero\Profiles\z02rdhae.default"
 $addonID = "autoattach@adolinjonathan-bot.github.io"
+$root    = "$env:APPDATA\Zotero\Zotero"
+
+<#
+  The profile directory name is a random string chosen at install time, so it
+  differs on every machine and cannot be written down here. profiles.ini is the
+  authority: it names the default profile as a path relative to this root.
+#>
+function Find-ZoteroProfile {
+    $ini = Join-Path $root "profiles.ini"
+    if (Test-Path $ini) {
+        $lines = Get-Content $ini
+        $path = $null; $isDefault = $false; $best = $null
+        foreach ($line in $lines) {
+            if ($line -match '^\s*\[') { $path = $null; $isDefault = $false; continue }
+            if ($line -match '^\s*Path\s*=\s*(.+?)\s*$') { $path = $Matches[1] }
+            if ($line -match '^\s*Default\s*=\s*1\s*$') { $isDefault = $true }
+            if ($path -and $isDefault) { $best = $path; break }
+            if ($path -and -not $best) { $best = $path }
+        }
+        if ($best) {
+            $full = Join-Path $root ($best -replace '/', '\')
+            if (Test-Path $full) { return $full }
+        }
+    }
+    # No usable profiles.ini: fall back to the directory layout.
+    $dirs = @(Get-ChildItem -Path (Join-Path $root "Profiles") -Directory -ErrorAction SilentlyContinue)
+    if ($dirs.Count -eq 1) { return $dirs[0].FullName }
+    if ($dirs.Count -gt 1) {
+        throw ("several profiles found; none marked default in profiles.ini:`n  "
+            + (($dirs | ForEach-Object { $_.FullName }) -join "`n  "))
+    }
+    throw "no Zotero profile found under $root"
+}
+
+$prof = Find-ZoteroProfile
 
 # The plugin root is this script's parent directory, so the path is never
 # hardcoded and this keeps working wherever the working copy is moved to.
@@ -31,7 +65,7 @@ if (Get-Process zotero -ErrorAction SilentlyContinue) {
     Write-Host "Zotero is running. Quit it completely, then re-run." -ForegroundColor Red
     exit 1
 }
-if (-not (Test-Path $prof)) { throw "profile not found: $prof" }
+Write-Host "profile  $prof"
 if (-not (Test-Path "$src\manifest.json")) { throw "plugin source not found: $src" }
 if (-not (Test-Path "$prof\extensions")) {
     New-Item -ItemType Directory -Path "$prof\extensions" | Out-Null

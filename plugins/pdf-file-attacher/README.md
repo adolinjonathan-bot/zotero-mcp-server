@@ -19,7 +19,7 @@ filename.
 ## Install
 
 1. Download `autoattach-x.y.z.xpi` from
-   [Releases](https://github.com/OWNER/zotero-autoattach/releases/latest)
+   [Releases](https://github.com/adolinjonathan-bot/zotero-toolkit/releases/latest)
    (right-click → *Save link as*; don't let the browser open it).
 2. Zotero → **Tools → Plugins** → gear icon → **Install Plugin From File…**
 3. Pick the `.xpi`. No restart needed.
@@ -326,15 +326,16 @@ end up in a formatted bibliography.
   `autoattach-cache.json` and can be deleted at any time.
 - Reading is capped at the first 3 pages by default. Raise it if your sources
   push the DOI onto page 2 or 3.
-- Nothing in this version contacts the network. Commands that will, once they
-  exist, carry a globe icon and an **Online** label in the menu, and report what
-  they queried in the results header.
+- Three commands contact the network — the abstract check against publishers,
+  the DOI lookup, and the retraction check. Each carries a globe icon and an
+  **Online** label in the menu, and names what it queried in the results header.
+  Everything else is entirely local.
 
 ## Build from source
 
 ```bash
-git clone https://github.com/OWNER/zotero-autoattach
-cd zotero-autoattach
+git clone https://github.com/adolinjonathan-bot/zotero-toolkit
+cd zotero-toolkit/plugins/pdf-file-attacher
 node scripts/build.mjs
 ```
 

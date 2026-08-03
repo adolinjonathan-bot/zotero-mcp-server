@@ -11,7 +11,7 @@ accounting - rather than as a demo.
 | Component | Runs where | Status |
 | --- | --- | --- |
 | [`mcp/zotero-mcp-server`](mcp/zotero-mcp-server/) | Any MCP client, or as a standalone CLI | **v1.0.0** |
-| [`plugins/`](plugins/) | Inside the Zotero desktop app (`.xpi`) | planned |
+| [`plugins/pdf-file-attacher`](plugins/pdf-file-attacher/) (AutoAttach) | Inside the Zotero desktop app (`.xpi`) | **v1.0.1** |
 | [`agent-skills/`](agent-skills/) | Loaded by an AI agent | planned |
 | [`core/`](core/) | Shared libraries | not yet needed |
 | [`docs/`](docs/) | Cross-package documentation | in progress |

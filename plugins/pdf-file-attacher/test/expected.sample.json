@@ -1,11 +1,19 @@
 {
-  "_comment": "Reference result for fixtures.sample.json. Regenerate deliberately, never to silence a failure.",
+  "_comment": "Reference result for fixtures.sample.json. Regenerate deliberately, never to silence a failure. filename->itemKey is compared, and `checked` where declared; score and reason are recorded so a diff is readable.",
+  "mustNotMatch": ["GGGG7777", "HHHH8888"],
   "matched": [
     {
       "filename": "1-s2.0-S0000000000.pdf",
       "itemKey": "AAAA1111",
       "score": 1,
       "reason": "DOI exact (10.1000/abc123)"
+    },
+    {
+      "_comment": "Its own DOI is in the front matter; a cited work's DOI sits in the reference list below. Decoy item GGGG7777 must not take this file, and must not reach the plan at all.",
+      "filename": "reef-recovery-2019.pdf",
+      "itemKey": "FFFF6666",
+      "score": 1,
+      "reason": "DOI exact (10.7777/reef42)"
     },
     {
       "filename": "survey-platform-labour-FINAL-v3.pdf",
@@ -26,10 +34,32 @@
       "reason": "arXiv id (2403.01234)"
     },
     {
+      "_comment": "DOI split across a line break, so it never survives extraction as a token. Reachable only once both sides are flattened - nothing else in this file points at JJJJ0000.",
+      "filename": "wrb-2023-0417.pdf",
+      "itemKey": "JJJJ0000",
+      "score": 0.93,
+      "reason": "item DOI found in PDF text"
+    },
+    {
       "filename": "Youth entrepreneurship and mobile money adoption.pdf",
       "itemKey": "EEEE5555",
       "score": 0.9,
       "reason": "title ~100% (filename)"
+    },
+    {
+      "_comment": "The title is in the body, but extraction split 'contraception' across a line. Reachable only because norm() rejoins words broken by a line break; without that this scores on the filename, which says nothing.",
+      "filename": "jrh-2023-supplement.pdf",
+      "itemKey": "KKKK1111",
+      "score": 0.99,
+      "reason": "full title found in PDF text + year 2023, author Kamara"
+    },
+    {
+      "_comment": "Two sibling items score identically. Offered, but must stay unticked: 0.82 clears the auto bar and the 0.00 margin is the only thing holding it back.",
+      "filename": "maternal-health-rural-districts-survey.pdf",
+      "itemKey": "IIII9999",
+      "score": 0.82,
+      "reason": "title ~81% (filename) + year 2021, author Achieng",
+      "checked": false
     }
   ]
 }

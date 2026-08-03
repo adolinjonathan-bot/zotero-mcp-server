@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"
+     role="img" aria-label="AutoAttach (uses the internet)">
+  <!--
+    Menu icon for every command that makes network requests.
+
+    Same grey document body as menu-icon.svg so the family reads as one tool;
+    the corner badge is a globe rather than an action glyph. That is deliberate
+    - at 16px there is room for exactly one badge, and "does this contact the
+    internet" is the thing worth encoding in it. Which command it is comes from
+    the label, which is unambiguous and accessible in a way a 6px glyph is not.
+
+    Fixed colours, not currentColor: XUL loads this through the image
+    attribute, so nothing is inherited from the menu's own styling. #8A94A6 and
+    #2F7FBF both hold their contrast on light and dark menu backgrounds.
+  -->
+  <path d="M3.6 1.6h5.1l3.3 3.3v8.5a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1V2.6a1 1 0 0 1 1-1z"
+        fill="none" stroke="#8A94A6" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M8.7 1.6v2.3a1 1 0 0 0 1 1h2.3"
+        fill="none" stroke="#8A94A6" stroke-width="1.3" stroke-linejoin="round"/>
+
+  <!-- Globe, sized and placed exactly like the check badge in menu-icon.svg so
+       the two sit identically in a menu. No separating ring: a system colour
+       such as Canvas has no document to resolve against in an SVG loaded
+       through an image attribute, and an unresolved fill renders black. -->
+  <circle cx="11.4" cy="11.4" r="4.3" fill="#2F7FBF"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round">
+    <path d="M7.1 11.4h8.6"/>
+    <ellipse cx="11.4" cy="11.4" rx="1.75" ry="4.3"/>
+  </g>
+</svg>

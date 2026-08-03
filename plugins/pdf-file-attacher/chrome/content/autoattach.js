@@ -39,53 +39,141 @@ Zotero.AutoAttach = {
 
 	// ----------------------------------------------------------------- menus --
 
-	MENU_ICON: "chrome://autoattach/content/menu-icon.svg",
+	ICON_OFFLINE: "chrome://autoattach/content/icon-offline.svg",
+	ICON_ONLINE: "chrome://autoattach/content/icon-online.svg",
 
-	/* XUL menuitems only show an image when they carry the iconic class. */
-	decorate(el) {
+	/*
+	 * Every command the plugin exposes, in menu order.
+	 *
+	 * Declared rather than hand-built so that adding one is a single entry
+	 * rather than a block of DOM plumbing, and so that "does this touch the
+	 * network" is a property of the command instead of something each call site
+	 * has to remember to disclose. The menus, the icons and the teardown list
+	 * are all derived from this.
+	 */
+	commands() {
+		return [
+			{
+				id: "match",
+				menu: "item",
+				label: "AutoAttach: Find PDFs for Selected Items…",
+				online: false,
+				run: w => this.runForSelection(w),
+			},
+			{
+				id: "rename",
+				menu: "item",
+				label: "AutoAttach: Rename Attached PDFs",
+				online: false,
+				run: w => this.renameSelection(w),
+			},
+			{
+				id: "verify",
+				menu: "item",
+				label: "AutoAttach: Check Titles & Abstracts…",
+				// The authority half of this check needs Crossref and Europe
+				// PMC and is not built yet. Everything here reads the item's
+				// own fields and its own PDF, so it stays local.
+				online: false,
+				run: w => this.Verify.run(w),
+			},
+			{
+				id: "authority",
+				menu: "item",
+				label: "AutoAttach: Check Titles & Abstracts Online…",
+				online: true,
+				run: w => this.Authority.run(w),
+			},
+			{
+				id: "dois",
+				menu: "item",
+				label: "AutoAttach: Find Missing DOIs…",
+				online: true,
+				run: w => this.DOIs.run(w),
+			},
+			{
+				id: "retractions",
+				menu: "item",
+				label: "AutoAttach: Check for Retractions…",
+				online: true,
+				run: w => this.Retractions.run(w),
+			},
+			{
+				id: "library",
+				menu: "tools",
+				label: "AutoAttach…",
+				online: false,
+				run: w => this.runForLibrary(w),
+			},
+			{
+				id: "undo",
+				menu: "tools",
+				label: "AutoAttach: Undo a Run…",
+				online: false,
+				run: w => this.Journal.run(w),
+			},
+			{
+				id: "history",
+				menu: "tools",
+				label: "AutoAttach: Export Change History…",
+				online: false,
+				run: w => this.Report.exportHistory(w),
+			},
+			{
+				id: "reports",
+				menu: "tools",
+				label: "AutoAttach: Open Reports Folder",
+				online: false,
+				run: w => this.Report.openFolder(w),
+			},
+		];
+	},
+
+	/*
+	 * XUL menuitems only show an image when they carry the iconic class.
+	 *
+	 * acceltext normally holds a keyboard shortcut; it renders as native
+	 * right-aligned grey text and is read out by screen readers, neither of
+	 * which is true of an image attribute. A 6px globe is a hint, this is the
+	 * statement.
+	 */
+	decorate(el, cmd) {
 		el.classList.add("menuitem-iconic");
-		el.setAttribute("image", this.MENU_ICON);
+		el.setAttribute("image", cmd.online ? this.ICON_ONLINE : this.ICON_OFFLINE);
+		if (cmd.online) {
+			el.setAttribute("acceltext", "Online");
+			el.setAttribute("tooltiptext",
+				"This command sends titles and identifiers to external services.");
+		}
 		return el;
 	},
 
 	addToWindow(window) {
 		const doc = window.document;
-		const itemMenu = doc.getElementById("zotero-itemmenu");
-		if (!itemMenu) return;
+		const menus = {
+			item: doc.getElementById("zotero-itemmenu"),
+			tools: doc.getElementById("menu_ToolsPopup"),
+		};
+		if (!menus.item) return;
 
 		const sep = doc.createXULElement("menuseparator");
 		sep.id = "autoattach-separator";
-		itemMenu.appendChild(sep);
+		menus.item.appendChild(sep);
+		this.addedElementIDs.push(sep.id);
 
-		const match = doc.createXULElement("menuitem");
-		match.id = "autoattach-match-selected";
-		match.setAttribute("label", "AutoAttach: Find PDFs for Selected Items…");
-		match.addEventListener("command", () => {
-			this.runForSelection(window).catch(e => this.reportError(window, e));
-		});
-		itemMenu.appendChild(this.decorate(match));
-
-		const rename = doc.createXULElement("menuitem");
-		rename.id = "autoattach-rename-selected";
-		rename.setAttribute("label", "AutoAttach: Rename Attached PDFs");
-		rename.addEventListener("command", () => {
-			this.renameSelection(window).catch(e => this.reportError(window, e));
-		});
-		itemMenu.appendChild(this.decorate(rename));
-
-		this.addedElementIDs.push(sep.id, match.id, rename.id);
-
-		// Tools menu
-		const tools = doc.getElementById("menu_ToolsPopup");
-		if (tools) {
-			const t = doc.createXULElement("menuitem");
-			t.id = "autoattach-tools";
-			t.setAttribute("label", "AutoAttach…");
-			t.addEventListener("command", () => {
-				this.runForLibrary(window).catch(e => this.reportError(window, e));
+		for (const cmd of this.commands()) {
+			const parent = menus[cmd.menu];
+			if (!parent) continue;
+			const el = doc.createXULElement("menuitem");
+			el.id = "autoattach-" + cmd.id;
+			el.setAttribute("label", cmd.label);
+			el.addEventListener("command", () => {
+				Promise.resolve()
+					.then(() => cmd.run(window))
+					.catch(e => this.reportError(window, e));
 			});
-			tools.appendChild(this.decorate(t));
-			this.addedElementIDs.push(t.id);
+			parent.appendChild(this.decorate(el, cmd));
+			this.addedElementIDs.push(el.id);
 		}
 	},
 
@@ -124,6 +212,16 @@ Zotero.AutoAttach = {
 		return this.stripAccents(s || "")
 			.toLowerCase()
 			.replace(/[‐-―]/g, "-")
+			.replace(/­/g, "")
+			/*
+			 * A word the source PDF broke across a line is rejoined before the
+			 * punctuation strip, not after. Otherwise "contra-\nception" becomes
+			 * "contra ception", which no longer contains "contraception" - and
+			 * the strongest title branch in the scorer looks for exactly that
+			 * substring, so a hyphenated title silently missed it. Only fires
+			 * across a newline; "cost-effective" on one line keeps its hyphen.
+			 */
+			.replace(/([a-z])-\s*\n\s*([a-z])/g, "$1$2")
 			.replace(/[^a-z0-9]+/g, " ")
 			.trim();
 	},
@@ -181,6 +279,30 @@ Zotero.AutoAttach = {
 		return 0.45 * seq + 0.55 * tok;
 	},
 
+	/*
+	 * The handful of HTML entities that bibliographic APIs hand back inside
+	 * otherwise-plain JSON strings.
+	 *
+	 * Crossref in particular returns container titles like "2024 ASEE Annual
+	 * Conference &amp; Exposition Proceedings". Set through textContent, as
+	 * everything in the dialog is, that renders as the literal "&amp;" — so it
+	 * has to be decoded on the way in rather than relying on the browser to do
+	 * it on the way out.
+	 */
+	ENTITY: {
+		"&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'",
+		"&nbsp;": " ", "&#38;": "&", "&#39;": "'", "&#x27;": "'",
+		"&ndash;": "–", "&mdash;": "—", "&hellip;": "…",
+	},
+
+	decodeEntities(s) {
+		const str = String(s == null ? "" : s);
+		if (!/&[a-z#0-9]{2,8};/i.test(str)) return str;
+		return str.replace(/&[a-z#0-9]{2,8};/gi, m =>
+			Object.prototype.hasOwnProperty.call(this.ENTITY, m.toLowerCase())
+				? this.ENTITY[m.toLowerCase()] : m);
+	},
+
 	normDOI(d) {
 		return (d || "").trim().toLowerCase()
 			.replace(/^\s*(https?:\/\/)?(dx\.)?doi\.org\//, "")
@@ -188,10 +310,111 @@ Zotero.AutoAttach = {
 			.replace(/[).,;:\]}>'"]+$/, "");
 	},
 
+	/*
+	 * A DOI reduced to lowercase alphanumerics, the same shape norm() leaves
+	 * text in. PDF extraction routinely breaks a DOI across a line or inserts a
+	 * space after the prefix, so comparing flattened forms finds occurrences
+	 * that an exact-string search cannot.
+	 */
+	flatDOI(d) {
+		return this.norm(this.normDOI(d)).replace(/ /g, "");
+	},
+
 	// --------------------------------------------------------- pdf signals ---
 
-	DOI_RE: /\b(10\.\d{4,9}\/[^\s"'<>]+)/i,
+	DOI_RE_G: /\b10\.\d{4,9}\/[^\s"'<>]+/gi,
 	ARXIV_RE: /arxiv[:\s/]*((?:\d{4}\.\d{4,5})(?:v\d+)?)/i,
+
+	/* Everything from here down is a reference list, not the document's own
+	   front matter. A DOI found past this point probably belongs to a work the
+	   paper cites. */
+	REFS_RE: /\n\s*(references|bibliography|works cited|literature cited|référence)/i,
+
+	cleanDOI(d) {
+		// Zotero's own cleaner strips info:doi prefixes and known trailing junk,
+		// and is better tested than anything worth writing here.
+		if (typeof Zotero !== "undefined" && Zotero.Utilities
+			&& Zotero.Utilities.cleanDOI) {
+			try {
+				const c = Zotero.Utilities.cleanDOI(d);
+				if (c) return this.normDOI(c);
+			}
+			catch (e) { /* fall through to the local cleaner */ }
+		}
+		return this.normDOI(d);
+	},
+
+	/*
+	 * Every DOI in the document, best candidate first.
+	 *
+	 * Taking the first match - which is what this used to do - is wrong often
+	 * enough to matter: publishers print the journal's own DOI in the running
+	 * head, "Cite this article as" blocks carry a DOI that is not always the
+	 * article's, and on a short paper read to three pages the reference list is
+	 * already in range. Rank them instead, and let the caller decide how much
+	 * weight a non-primary hit earns.
+	 */
+	collectDOIs(text, metaValues) {
+		const seen = new Map();
+		const add = (raw, score, where) => {
+			const doi = this.cleanDOI(raw);
+			// A bare "10.1234/" with nothing after it is a truncated match.
+			if (!doi || !/^10\.\d{4,9}\/.+/.test(doi)) return;
+			const prev = seen.get(doi);
+			if (!prev || score > prev.score) seen.set(doi, { doi, score, where });
+		};
+
+		// Embedded document metadata beats anything scraped out of the page:
+		// the publisher put it there deliberately and it is never a citation.
+		for (const v of metaValues || []) {
+			for (const m of String(v).matchAll(this.DOI_RE_G)) add(m[0], 100, "metadata");
+		}
+
+		const body = text || "";
+		const refsAt = body.search(this.REFS_RE);
+		for (const m of body.matchAll(this.DOI_RE_G)) {
+			const at = m.index;
+			const inRefs = refsAt >= 0 && at > refsAt;
+			// The 240 characters before the hit carry the signals worth having:
+			// an explicit label, and whether we are inside a citation.
+			const before = body.slice(Math.max(0, at - 240), at).toLowerCase();
+			let score = 50;
+			if (/(^|[\s(])(doi|https?:\/\/(dx\.)?doi\.org\/)\s*:?\s*$/.test(before)) score += 25;
+			if (at < 1200) score += 15;              // front matter
+			if (inRefs) score -= 60;                 // almost certainly cited work
+			if (/\bcited by\b|\breferences\b|\bet al\.,?\s*\(?\d{4}/.test(before)) score -= 15;
+			add(m[0], score, inRefs ? "reference list" : "document text");
+		}
+
+		return [...seen.values()].sort((a, b) => b.score - a.score);
+	},
+
+	/*
+	 * arXiv / PMID / ISBN via Zotero's extractor where it is available.
+	 *
+	 * Note it gates each type behind "nothing found yet" - a document with a
+	 * DOI never reaches its arXiv branch - so DOIs are collected separately
+	 * above and this is asked only for the rest.
+	 */
+	extractOtherIds(text) {
+		const out = { arxiv: "", pmid: "", isbn: "" };
+		if (typeof Zotero !== "undefined" && Zotero.Utilities
+			&& Zotero.Utilities.extractIdentifiers) {
+			try {
+				for (const id of Zotero.Utilities.extractIdentifiers(text || "")) {
+					if (id.arXiv && !out.arxiv) out.arxiv = String(id.arXiv).toLowerCase();
+					if (id.PMID && !out.pmid) out.pmid = String(id.PMID);
+					if (id.ISBN && !out.isbn) out.isbn = String(id.ISBN);
+				}
+			}
+			catch (e) { /* fall through to the local arXiv scan */ }
+		}
+		if (!out.arxiv) {
+			const a = (text || "").match(this.ARXIV_RE);
+			if (a) out.arxiv = a[1].toLowerCase();
+		}
+		return out;
+	},
 
 	filenameTitle(path) {
 		let stem = PathUtils.filename(path).replace(/\.pdf$/i, "");
@@ -225,10 +448,146 @@ Zotero.AutoAttach = {
 	},
 
 	/*
-	 * Zotero's PDF worker addresses documents by item ID, not by path, so each
-	 * file is staged as a temporary linked attachment, read, then either
-	 * re-parented onto its match or erased.
+	 * Zotero's PDF worker addresses documents by item ID, not by path, so a
+	 * file cannot be read without an attachment to hang it on. One staging
+	 * attachment is created per run and repointed at each file in turn, rather
+	 * than one per file: the worker re-resolves the path and re-reads the bytes
+	 * on every call (see getFullText/getRecognizerData in pdfWorker/manager.js),
+	 * so nothing is cached against the item ID and repointing is safe.
+	 *
+	 * The old one-per-file approach also had a sync hazard. eraseTx keeps the
+	 * deletions out of the sync log, but if a sync ran mid-scan the creations
+	 * had already gone up, leaving orphans on the server that the skipped
+	 * delete log would never clean up. One item cannot orphan 170.
 	 */
+	async stage(path) {
+		if (this._staging) {
+			this._staging.attachmentPath = path;
+			await this._staging.saveTx();
+			return this._staging;
+		}
+		this._staging = await Zotero.Attachments.linkFromFile({
+			file: path,
+			contentType: "application/pdf",
+			title: "AutoAttach (temporary)",
+		});
+		return this._staging;
+	},
+
+	async unstage() {
+		const att = this._staging;
+		this._staging = null;
+		if (!att) return;
+		try {
+			const fresh = await Zotero.Items.getAsync(att.id);
+			if (fresh && !fresh.parentItemID) {
+				await fresh.eraseTx({ skipDeleteLog: true });
+			}
+		}
+		catch (e) { /* already gone */ }
+	},
+
+	// ----------------------------------------------------------- sig cache ---
+
+	/*
+	 * Extracted PDF signatures, keyed on path + mtime + size, kept between
+	 * runs.
+	 *
+	 * Each command is separate and several of them want the same first pages of
+	 * the same files - the matcher and the abstract checker most obviously - so
+	 * without this, running two commands reads every PDF twice. The larger
+	 * benefit is not the saving but what it makes possible: re-running a
+	 * command becomes near-instant, which is what makes these safe to run
+	 * repeatedly rather than something to get right in one shot.
+	 *
+	 * Only the extracted facts are stored, never anything derived. The derived
+	 * forms are cheap to rebuild and they change whenever the scorer changes,
+	 * which would silently stale the cache.
+	 */
+	CACHE_VERSION: 4,
+	CACHE_MAX: 5000,
+
+	cachePath() {
+		return PathUtils.join(Zotero.DataDirectory.dir, "autoattach-cache.json");
+	},
+
+	async loadCache() {
+		if (this._cache) return this._cache;
+		this._cache = new Map();
+		try {
+			const raw = await IOUtils.readUTF8(this.cachePath());
+			const data = JSON.parse(raw);
+			// A version bump discards rather than migrates: the cache is a
+			// convenience, and re-reading the PDFs is always correct.
+			if (data && data.version === this.CACHE_VERSION && data.entries) {
+				for (const [k, v] of Object.entries(data.entries)) this._cache.set(k, v);
+			}
+		}
+		catch (e) { /* absent or unreadable - start empty */ }
+		return this._cache;
+	},
+
+	async saveCache() {
+		if (!this._cache || !this._cacheDirty) return;
+		try {
+			let entries = [...this._cache.entries()];
+			// Oldest-first eviction. `used` is stamped on every hit, so what
+			// survives is what the user actually keeps working with.
+			if (entries.length > this.CACHE_MAX) {
+				entries.sort((a, b) => (b[1].used || 0) - (a[1].used || 0));
+				entries = entries.slice(0, this.CACHE_MAX);
+			}
+			await IOUtils.writeUTF8(this.cachePath(), JSON.stringify({
+				version: this.CACHE_VERSION,
+				entries: Object.fromEntries(entries),
+			}));
+			this._cacheDirty = false;
+		}
+		catch (e) {
+			Zotero.debug("AutoAttach: could not write sig cache - " + e);
+		}
+	},
+
+	async cacheKey(path) {
+		try {
+			const st = await IOUtils.stat(path);
+			// mtime and size together: a file edited in place keeps its path,
+			// and one restored from backup keeps its size.
+			return path + "|" + (st.lastModified || 0) + "|" + (st.size || 0);
+		}
+		catch (e) {
+			return null;
+		}
+	},
+
+	/*
+	 * readPdf, but served from the cache when the file has not changed.
+	 */
+	async readPdfCached(path) {
+		const cache = await this.loadCache();
+		const key = await this.cacheKey(path);
+		if (key) {
+			const hit = cache.get(key);
+			if (hit && hit.sig) {
+				hit.used = Date.now();
+				this._cacheDirty = true;
+				// Cloned: the caller decorates the sig with derived fields, and
+				// those must not leak back into the stored copy.
+				return Object.assign({}, hit.sig);
+			}
+		}
+		const sig = await this.readPdf(path);
+		if (key && !sig.error) {
+			// A snapshot taken before the caller runs prepare() on it. Storing
+			// the live object instead would let the derived fields - a second
+			// copy of the normalised full text among them - be serialised into
+			// the cache file on the next save.
+			cache.set(key, { used: Date.now(), sig: Object.assign({}, sig) });
+			this._cacheDirty = true;
+		}
+		return sig;
+	},
+
 	async readPdf(path) {
 		const sig = {
 			path,
@@ -236,17 +595,21 @@ Zotero.AutoAttach = {
 			text: "",
 			metaTitle: "",
 			doi: "",
+			dois: [],
 			arxiv: "",
+			pmid: "",
+			isbn: "",
+			// The PDF catalog's /Lang. Free, since the recognizer payload is
+			// already being fetched - but only a hint: Word writes the authoring
+			// machine's locale, so a French report typed on an English install
+			// claims en-US. Corroboration for a text classification, never a
+			// substitute for one.
+			pdfLang: "",
 			error: "",
-			tempID: null,
 		};
-		let att = null;
+		let metaValues = [];
 		try {
-			att = await Zotero.Attachments.linkFromFile({
-				file: path,
-				contentType: "application/pdf",
-			});
-			sig.tempID = att.id;
+			const att = await this.stage(path);
 
 			const maxPages = parseInt(this.getPref("maxPages"), 10) || 3;
 			let res;
@@ -257,33 +620,50 @@ Zotero.AutoAttach = {
 			}
 			sig.text = (typeof res === "string" ? res : (res && res.text) || "") || "";
 
-			// Opportunistic: the recognizer exposes embedded document metadata.
+			/*
+			 * Embedded document metadata.
+			 *
+			 * getRecognizerData returns { metadata, totalPages, pages } - there
+			 * is no top-level `title` and no top-level `doi`. Reading rec.title
+			 * and rec.doi, as this did until 0.3, produced undefined every
+			 * time, so the "embedded metadata" evidence branch had never once
+			 * fired in a release. The failure was silent because the whole
+			 * block sits inside a catch.
+			 */
 			try {
 				const rec = await Zotero.PDFWorker.getRecognizerData(att.id, true);
-				if (rec && typeof rec.title === "string") sig.metaTitle = rec.title.trim();
-				if (rec && typeof rec.doi === "string" && !sig.doi) {
-					sig.doi = this.normDOI(rec.doi);
-				}
-			} catch (e) { /* optional */ }
-		} catch (e) {
+				const meta = (rec && rec.metadata) || {};
+				metaValues = Object.values(meta).filter(v => typeof v === "string");
+				if (typeof meta.Title === "string") sig.metaTitle = meta.Title.trim();
+				if (typeof meta.Language === "string") sig.pdfLang = meta.Language.trim();
+			}
+			catch (e) {
+				Zotero.debug("AutoAttach: recognizer data unavailable - " + e);
+			}
+		}
+		catch (e) {
 			sig.error = String(e);
 		}
 
-		const blob = sig.text + "\n" + sig.metaTitle;
-		if (!sig.doi) {
-			const m = blob.match(this.DOI_RE);
-			if (m) sig.doi = this.normDOI(m[1]);
+		// Producer strings and template names are not titles. Checked before the
+		// metadata title is allowed to influence anything downstream.
+		if (/^(microsoft word|untitled|print|layout|doc\d*|adobe|\d+\s*$)/i
+			.test(sig.metaTitle)) {
+			sig.metaTitle = "";
 		}
-		const a = blob.match(this.ARXIV_RE);
-		if (a) sig.arxiv = a[1].toLowerCase();
+
+		const blob = sig.text + "\n" + sig.metaTitle;
+		sig.dois = this.collectDOIs(sig.text, metaValues);
+		sig.doi = sig.dois.length ? sig.dois[0].doi : "";
+
+		const other = this.extractOtherIds(blob);
+		sig.arxiv = other.arxiv;
+		sig.pmid = other.pmid;
+		sig.isbn = other.isbn;
 
 		if (!sig.text.trim() && !sig.error) {
 			sig.error = "no extractable text (scanned image? needs OCR)";
 		}
-		if (/^microsoft word|^untitled|^print|^layout|^doc1|^adobe/i.test(sig.metaTitle)) {
-			sig.metaTitle = "";
-		}
-		sig._att = att;
 		return sig;
 	},
 
@@ -314,6 +694,17 @@ Zotero.AutoAttach = {
 		sig._arxivFlat = sig.arxiv
 			? this.norm(sig.arxiv.split("v")[0]).replace(/ /g, "")
 			: "";
+		/*
+		 * Fixtures and older callers carry only a single `doi`. Derive the
+		 * ranked list from what is there so both shapes score identically.
+		 */
+		if (!sig.dois || !sig.dois.length) {
+			sig.dois = sig.doi
+				? [{ doi: this.normDOI(sig.doi), score: 100, where: "given" }]
+				: this.collectDOIs(sig.text, []);
+			if (!sig.doi && sig.dois.length) sig.doi = sig.dois[0].doi;
+		}
+		sig._flatDOIs = sig.dois.map(d => this.flatDOI(d.doi));
 		sig._prepared = true;
 		return sig;
 	},
@@ -322,6 +713,12 @@ Zotero.AutoAttach = {
 		if (cand._prepared) return cand;
 		cand._normTitle = this.norm(cand.title);
 		cand._normDOI = this.normDOI(cand.doi);
+		// norm() reduces text to lowercase alphanumerics, so a DOI still
+		// carrying its dot and slash can never be found inside _flatText. That
+		// is why the "item DOI found in PDF text" branch never fired before
+		// 0.3. Both sides are flattened now, which also survives a DOI that PDF
+		// extraction broke across a line.
+		cand._flatDOI = this.flatDOI(cand.doi);
 		cand._flatRef = this.norm(cand.url + " " + cand.extra).replace(/ /g, "");
 		cand._normAuthor = this.norm(cand.firstAuthor);
 		cand._prepared = true;
@@ -334,14 +731,36 @@ Zotero.AutoAttach = {
 		this.prepare(sig);
 		this.prepareCandidate(cand);
 
-		if (sig.doi && cand._normDOI && cand._normDOI === sig.doi) {
-			return { score: 1.0, reason: "DOI exact (" + sig.doi + ")" };
+		/*
+		 * DOI evidence, strongest first. The ladder exists because "the item's
+		 * DOI is somewhere in this file" is a much weaker claim than "this file
+		 * announces itself as that DOI" - a reference list is full of the
+		 * former.
+		 */
+		if (cand._flatDOI) {
+			const at = sig._flatDOIs.indexOf(cand._flatDOI);
+			if (at === 0) {
+				return { score: 1.0, kind: "id",
+					reason: "DOI exact (" + cand._normDOI + ")" };
+			}
+			if (at > 0) {
+				const src = sig.dois[at];
+				return {
+					score: src && src.where === "reference list" ? 0.90 : 0.96,
+					kind: "id",
+					reason: "DOI match, but not the document's primary DOI"
+						+ (src ? " (found in " + src.where + ")" : ""),
+				};
+			}
 		}
 		if (sig._arxivFlat && cand._flatRef.includes(sig._arxivFlat)) {
-			return { score: 0.95, reason: "arXiv id (" + sig.arxiv + ")" };
+			return { score: 0.95, kind: "id", reason: "arXiv id (" + sig.arxiv + ")" };
 		}
-		if (cand._normDOI && sig._flatText.includes(cand._normDOI)) {
-			return { score: 0.93, reason: "item DOI found in PDF text" };
+		if (cand._flatDOI && sig._flatText.includes(cand._flatDOI)) {
+			// Reached when the DOI was too damaged to extract on its own - split
+			// across a line break, most often - but is still findable once both
+			// sides are flattened.
+			return { score: 0.93, kind: "id", reason: "item DOI found in PDF text" };
 		}
 
 		const nt = cand._normTitle;
@@ -362,7 +781,7 @@ Zotero.AutoAttach = {
 			}
 			base *= 0.90;
 		}
-		if (base <= 0) return { score: 0, reason: "" };
+		if (base <= 0) return { score: 0, kind: "", reason: "" };
 
 		const notes = [];
 		if (cand.year && sig._head.includes(cand.year)) {
@@ -375,7 +794,7 @@ Zotero.AutoAttach = {
 			notes.push("author " + cand.firstAuthor);
 		}
 		if (notes.length) reason += " + " + notes.join(", ");
-		return { score: Math.min(base, 0.99), reason };
+		return { score: Math.min(base, 0.99), kind: "title", reason };
 	},
 
 	// ---------------------------------------------------------- candidates ---
@@ -500,15 +919,12 @@ Zotero.AutoAttach = {
 		pw.show();
 
 		const sigs = [];
-		const temps = [];
 		try {
 			for (let i = 0; i < files.length; i++) {
 				progress.setText((i + 1) + " / " + files.length + "  "
 					+ PathUtils.filename(files[i]).slice(0, 50));
 				progress.setProgress(Math.round(((i + 1) / files.length) * 100));
-				const sig = await this.readPdf(files[i]);
-				if (sig._att) temps.push(sig._att);
-				sigs.push(sig);
+				sigs.push(await this.readPdfCached(files[i]));
 			}
 
 			progress.setText("Matching…");
@@ -519,34 +935,68 @@ Zotero.AutoAttach = {
 			const accepted = await this.review(window, plan, sigs, candidates, {
 				considered: regular,
 				skipped: regular - candidates.length,
+				unreadable: sigs.filter(s => s.error).length,
 			});
 			if (!accepted) return;
 
-			await this.applyPlan(window, accepted, sigs);
+			const { ok, failed } = await this.applyPlan(window, accepted, sigs);
+
+			// Written after applying, so it can record which rows were actually
+			// taken rather than only which were proposed.
+			const report = await this.Report.safely(() => this.Report.forMatch({
+				plan, accepted, sigs, candidates, folder: dir,
+			}));
+
+			this.finished("Attached " + ok + (failed ? ", " + failed + " failed" : ""),
+				report);
 		}
 		finally {
-			// Remove every staging attachment that is still parentless.
-			for (const att of temps) {
-				try {
-					const fresh = await Zotero.Items.getAsync(att.id);
-					if (fresh && !fresh.parentItemID) {
-						await fresh.eraseTx({ skipDeleteLog: true });
-					}
-				} catch (e) { /* already gone */ }
-			}
+			// The single staging attachment, whether the run finished or threw.
+			await this.unstage();
+			// Written here rather than after the read loop so a run the user
+			// cancels still keeps everything it read. Cancelling is a normal
+			// part of using this - it should not cost the next run.
+			await this.saveCache();
 			try { pw.close(); } catch (e) { /* already closed */ }
 		}
+	},
+
+	/*
+	 * Best-two scores seen for one file (or one item), so a chosen pair can be
+	 * compared against its nearest rival.
+	 */
+	noteRival(top, key, score, other) {
+		let t = top.get(key);
+		if (!t) { t = { s1: 0, k1: -1, s2: 0 }; top.set(key, t); }
+		if (score > t.s1) { t.s2 = t.s1; t.s1 = score; t.k1 = other; }
+		else if (score > t.s2) { t.s2 = score; }
+	},
+
+	runnerUp(top, key, chosen) {
+		const t = top.get(key);
+		if (!t) return 0;
+		// If the chosen pair is the top one, its rival is second place;
+		// otherwise the top one is itself the rival.
+		return t.k1 === chosen ? t.s2 : t.s1;
 	},
 
 	buildPlan(sigs, candidates) {
 		const autoT = (parseInt(this.getPref("autoThreshold"), 10) || 82) / 100;
 		const reviewT = (parseInt(this.getPref("reviewThreshold"), 10) || 55) / 100;
+		const minMargin = (parseInt(this.getPref("minMargin"), 10) || 0) / 100;
 
 		const pairs = [];
+		const byFile = new Map(), byItem = new Map();
 		for (let i = 0; i < sigs.length; i++) {
 			for (let j = 0; j < candidates.length; j++) {
-				const { score, reason } = this.scorePair(sigs[i], candidates[j]);
-				if (score >= reviewT) pairs.push({ score, i, j, reason });
+				const { score, kind, reason } = this.scorePair(sigs[i], candidates[j]);
+				if (score <= 0) continue;
+				// Rivals are tracked below the review threshold too. A winner at
+				// 0.57 with a 0.56 runner-up is the most dangerous shape there
+				// is, and dropping the rival early would hide exactly that.
+				this.noteRival(byFile, i, score, j);
+				this.noteRival(byItem, j, score, i);
+				if (score >= reviewT) pairs.push({ score, kind, i, j, reason });
 			}
 		}
 		pairs.sort((a, b) => b.score - a.score);
@@ -557,6 +1007,31 @@ Zotero.AutoAttach = {
 			if (usedFile.has(p.i) || usedItem.has(p.j)) continue;
 			usedFile.add(p.i);
 			usedItem.add(p.j);
+
+			/*
+			 * How much better this pairing is than the next best thing either
+			 * side could have had. A 0.86 whose runner-up is 0.85 is a coin
+			 * flip; a 0.86 whose runner-up is 0.30 is not, and the score alone
+			 * cannot tell them apart.
+			 */
+			const rival = Math.max(
+				this.runnerUp(byFile, p.i, p.j),
+				this.runnerUp(byItem, p.j, p.i));
+			const margin = Math.max(0, p.score - rival);
+
+			/*
+			 * The margin rule only governs title evidence.
+			 *
+			 * A margin compares two numbers, but it cannot see that they were
+			 * earned differently. A 0.93 backed by the item's own DOI and a 0.90
+			 * backed by a filename resemblance are not a coin flip, however
+			 * close the numbers sit - an identifier either matches or it does
+			 * not. Applying the rule there produced false alarms on exactly the
+			 * matches that deserve the most confidence. Two similar *titles*,
+			 * though, are the real hazard, and those stay flagged.
+			 */
+			const ambiguous = p.kind !== "id" && margin < minMargin;
+
 			matched.push({
 				fileIndex: p.i,
 				path: sigs[p.i].path,
@@ -567,32 +1042,65 @@ Zotero.AutoAttach = {
 				itemAuthor: candidates[p.j].firstAuthor,
 				itemYear: candidates[p.j].year,
 				score: Math.round(p.score * 100) / 100,
+				margin: Math.round(margin * 100) / 100,
+				rivalTitle: ambiguous && byFile.get(p.i) && byFile.get(p.i).k1 !== p.j
+					&& candidates[byFile.get(p.i).k1]
+					? candidates[byFile.get(p.i).k1].title : "",
+				ambiguous,
 				reason: p.reason,
-				auto: p.score >= autoT,
-				checked: p.score >= autoT,
+				// A tight margin withholds the tick even from a high score.
+				// Being nearly certain which item this is beats being confident
+				// about a title that two items happen to share.
+				auto: p.score >= autoT && !ambiguous,
+				checked: p.score >= autoT && !ambiguous,
 			});
 		}
-		matched.sort((a, b) => b.score - a.score);
+		// Confident rows first, by score. Everything else by margin ascending,
+		// so the genuinely contested pairs are the ones read first rather than
+		// the ones buried at the bottom.
+		matched.sort((a, b) => {
+			if (a.auto !== b.auto) return a.auto ? -1 : 1;
+			if (a.auto) return b.score - a.score;
+			return (a.margin - b.margin) || (b.score - a.score);
+		});
 		return matched;
 	},
 
-	async review(window, plan, sigs, candidates, counts = {}) {
-		if (!plan.length) {
-			Services.prompt.alert(window, "AutoAttach",
-				"Scanned " + sigs.length + " PDFs against " + candidates.length
-				+ " eligible items and found no confident match.");
-			return null;
+	/*
+	 * The notice a run ends on. Mentions the report only when one was written,
+	 * so its absence is not silent noise on runs that produced none.
+	 */
+	finished(summary, reportPath) {
+		const pw = new Zotero.ProgressWindow();
+		pw.changeHeadline("AutoAttach");
+		pw.addDescription(summary);
+		if (reportPath) {
+			pw.addDescription("Report: " + PathUtils.filename(reportPath));
 		}
+		pw.show();
+		pw.startCloseTimer(reportPath ? 8000 : 5000);
+	},
+
+	// ---------------------------------------------------------- review UI ---
+
+	/*
+	 * Show a plan and return what the user accepted.
+	 *
+	 * Generic on purpose: every command ends here, so the dialog is learned
+	 * once and a new command needs no new markup. The caller supplies display
+	 * rows each carrying a `ref` - an index, a key, whatever it needs - and
+	 * gets back the refs of the ticked rows, so nothing about the caller's own
+	 * data shape has to cross into the dialog scope.
+	 *
+	 * Returns null for cancel, and an array (possibly empty) otherwise.
+	 */
+	async present(window, { spec, rows, network }) {
 		const args = {
 			// The dialog runs in its own scope where Zotero is not a global.
 			Zotero,
-			plan,
-			totals: {
-				files: sigs.length,
-				items: candidates.length,
-				considered: counts.considered ?? candidates.length,
-				skipped: counts.skipped ?? 0,
-			},
+			spec,
+			rows,
+			network: network || null,
 			accepted: null,
 		};
 		// Sized against the actual screen: a fixed height taller than the
@@ -610,35 +1118,109 @@ Zotero.AutoAttach = {
 		);
 
 		// If the document never ran its load handler the window came up empty,
-		// and the user has no way to act on the matches. Offer a plain prompt
-		// rather than silently discarding a completed scan.
+		// and the user has no way to act on the results. Offer a plain prompt
+		// rather than silently discarding completed work.
 		if (!args.loaded) {
 			Zotero.debug("AutoAttach: review dialog failed to render");
-			return this.fallbackReview(window, plan);
+			return this.fallbackReview(window, spec, rows);
 		}
 		return args.accepted;
 	},
 
-	fallbackReview(window, plan) {
-		const auto = plan.filter(r => r.auto);
+	fallbackReview(window, spec, rows) {
+		const auto = rows.filter(r => r.auto);
+		const verb = (spec && spec.verb) || "Apply";
 		const ps = Services.prompt;
+		if (!auto.length) {
+			ps.alert(window, "AutoAttach",
+				"The review window could not be displayed, and nothing here is "
+				+ "confident enough to apply without you looking at it.");
+			return null;
+		}
 		const flags = ps.BUTTON_POS_0 * ps.BUTTON_TITLE_IS_STRING
 			+ ps.BUTTON_POS_1 * ps.BUTTON_TITLE_CANCEL;
 		const sample = auto.slice(0, 8)
-			.map(r => `  ${r.score.toFixed(2)}  ${r.itemTitle.slice(0, 58)}`)
+			.map(r => "  " + (typeof r.score === "number"
+				? r.score.toFixed(2) + "  " : "")
+				+ String((r.right && r.right.name) || "").slice(0, 58))
 			.join("\n");
 		const rv = ps.confirmEx(window, "AutoAttach",
-			"The review window could not be displayed, but the scan finished.\n\n"
-			+ `${auto.length} high-confidence match`
-			+ `${auto.length === 1 ? "" : "es"} found`
-			+ (plan.length > auto.length
-				? `, plus ${plan.length - auto.length} lower-confidence `
+			"The review window could not be displayed, but the run finished.\n\n"
+			+ `${auto.length} high-confidence result`
+			+ `${auto.length === 1 ? "" : "s"}`
+			+ (rows.length > auto.length
+				? `, plus ${rows.length - auto.length} lower-confidence `
 					+ "which will be skipped" : "")
 			+ ".\n\n" + sample
 			+ (auto.length > 8 ? `\n  … and ${auto.length - 8} more` : "")
-			+ "\n\nAttach the high-confidence matches now?",
-			flags, "Attach " + auto.length, null, null, null, {});
-		return rv === 0 ? auto : null;
+			+ `\n\n${verb} the high-confidence results now?`,
+			flags, verb + " " + auto.length, null, null, null, {});
+		return rv === 0 ? auto.map(r => r.ref) : null;
+	},
+
+	/* The matcher's plan, adapted into the shared dialog's row shape. */
+	async review(window, plan, sigs, candidates, counts = {}) {
+		if (!plan.length) {
+			Services.prompt.alert(window, "AutoAttach",
+				"Scanned " + sigs.length + " PDFs against " + candidates.length
+				+ " eligible items and found no confident match.");
+			return null;
+		}
+
+		const auto = plan.filter(r => r.auto).length;
+		const notes = [];
+		if (counts.skipped) {
+			notes.push(`${counts.skipped} of ${counts.considered} selected `
+				+ `item${counts.considered === 1 ? "" : "s"} already had a PDF and `
+				+ `${counts.skipped === 1 ? "was" : "were"} skipped`);
+		}
+		if (counts.unreadable) {
+			notes.push(`${counts.unreadable} PDF`
+				+ `${counts.unreadable === 1 ? "" : "s"} had no readable text `
+				+ "and could only be matched on filename (scanned? needs OCR)");
+		}
+		const tight = plan.filter(r => r.ambiguous).length;
+		if (tight) {
+			notes.push(`${tight} row${tight === 1 ? " was" : "s were"} left `
+				+ "unticked because a second item scored almost as well");
+		}
+
+		const accepted = await this.present(window, {
+			spec: {
+				title: "AutoAttach — review matches",
+				verb: "Attach",
+				summary: `Scanned ${sigs.length} PDFs against ${candidates.length} `
+					+ `eligible item${candidates.length === 1 ? "" : "s"} — `
+					+ `${plan.length} match${plan.length === 1 ? "" : "es"} `
+					+ `(${auto} high confidence)`,
+				notes,
+				columns: { left: "File", right: "Item" },
+				legend: "needs a look",
+			},
+			rows: plan.map((r, i) => ({
+				ref: i,
+				checked: r.checked,
+				auto: r.auto,
+				ambiguous: r.ambiguous,
+				score: r.score,
+				margin: r.margin,
+				left: {
+					name: r.filename,
+					note: r.reason,
+					warn: r.ambiguous
+						? (r.rivalTitle
+							? "Close call — also matches: " + r.rivalTitle
+							: "Close call — another candidate scored almost the same")
+						: "",
+				},
+				right: {
+					name: r.itemTitle,
+					note: [r.itemAuthor, r.itemYear].filter(Boolean).join(" "),
+				},
+			})),
+		});
+
+		return accepted ? accepted.map(i => plan[i]) : null;
 	},
 
 	async applyPlan(window, accepted, sigs) {
@@ -651,6 +1233,8 @@ Zotero.AutoAttach = {
 		const progress = new pw.ItemProgress("", "Starting…");
 		pw.show();
 
+		const run = this.Journal.begin("match", "Find PDFs");
+
 		let ok = 0, failed = 0;
 		for (let n = 0; n < accepted.length; n++) {
 			const row = accepted[n];
@@ -660,24 +1244,40 @@ Zotero.AutoAttach = {
 				const parent = await Zotero.Items.getAsync(row.itemID);
 				if (!parent) { failed++; continue; }
 
-				let att;
-				const staged = sigs[row.fileIndex] && sigs[row.fileIndex]._att;
-
-				if (mode === "linked" && staged) {
-					// Re-use the staging attachment; no second copy of the file.
-					staged.parentItemID = parent.id;
-					staged.setField("title", "Full Text PDF");
-					await staged.saveTx();
-					att = staged;
-				}
-				else {
-					att = await Zotero.Attachments.importFromFile({
+				// The staging attachment is one reusable item pointed at each
+				// file in turn, so it cannot be re-parented onto a match the way
+				// a per-file one could. Linked mode creates its own, which is
+				// what it should have been doing anyway.
+				const att = mode === "linked"
+					? await Zotero.Attachments.linkFromFile({
+						file: row.path,
+						parentItemID: parent.id,
+						contentType: "application/pdf",
+						title: "Full Text PDF",
+					})
+					: await Zotero.Attachments.importFromFile({
 						file: row.path,
 						parentItemID: parent.id,
 						contentType: "application/pdf",
 						title: "Full Text PDF",
 					});
-				}
+
+				// Recorded before the rename and the delete, so an undo can find
+				// the attachment even if either of those then fails.
+				this.Journal.record(run, {
+					type: "attach",
+					libraryID: parent.libraryID,
+					itemID: parent.id,
+					itemKey: parent.key,
+					itemTitle: row.itemTitle,
+					attachmentID: att.id,
+					attachmentKey: att.key,
+					filename: row.filename,
+					path: row.path,
+					mode,
+					score: row.score,
+					reason: row.reason,
+				});
 
 				if (doRename && att) {
 					try {
@@ -689,7 +1289,23 @@ Zotero.AutoAttach = {
 				}
 
 				if (removeSource && mode === "stored") {
-					try { await IOUtils.remove(row.path); } catch (e) { /* keep going */ }
+					try {
+						await IOUtils.remove(row.path);
+						// Recorded although it can never be reversed. Undo has to
+						// be able to say what it cannot give back.
+						this.Journal.record(run, {
+							type: "delete-original",
+							libraryID: parent.libraryID,
+							itemKey: parent.key,
+							itemTitle: row.itemTitle,
+							path: row.path,
+							// Permanently irreversible, as opposed to merely not
+							// yet undone. Without this the run would sit in the
+							// undo picker for ever, offering nothing.
+							undoable: false,
+						});
+					}
+					catch (e) { /* keep going */ }
 				}
 				ok++;
 			}
@@ -698,19 +1314,19 @@ Zotero.AutoAttach = {
 				Zotero.logError(e);
 			}
 		}
+		await this.Journal.commit(run);
 		pw.close();
 
-		const done = new Zotero.ProgressWindow();
-		done.changeHeadline("AutoAttach");
-		done.addDescription("Attached " + ok + (failed ? ", " + failed + " failed" : ""));
-		done.show();
-		done.startCloseTimer(5000);
+		// The completion notice belongs to run(), which knows whether a report
+		// was written and can say so in the same message.
+		return { ok, failed };
 	},
 
 	// ------------------------------------------------------ rename command ---
 
 	async renameSelection(window) {
 		const items = window.ZoteroPane.getSelectedItems();
+		const run = this.Journal.begin("rename", "Rename attached PDFs");
 		let ok = 0, skipped = 0;
 		for (const item of items) {
 			if (!item.isRegularItem()) continue;
@@ -720,7 +1336,28 @@ Zotero.AutoAttach = {
 				try {
 					const base = Zotero.Attachments.getFileBaseNameFromItem(item);
 					if (!base) { skipped++; continue; }
-					await k.renameAttachmentFile(base + ".pdf");
+					// Captured before the rename, since afterwards there is no
+					// way to know what the file used to be called.
+					let was = "";
+					try { was = PathUtils.filename(await k.getFilePathAsync()); }
+					catch (e) { /* recorded as unknown below */ }
+					const now = base + ".pdf";
+					if (was === now) { skipped++; continue; }
+
+					await k.renameAttachmentFile(now);
+					if (was) {
+						this.Journal.record(run, {
+							type: "rename",
+							libraryID: item.libraryID,
+							itemID: item.id,
+							itemKey: item.key,
+							itemTitle: item.getField("title") || "",
+							attachmentID: k.id,
+							attachmentKey: k.key,
+							from: was,
+							to: now,
+						});
+					}
 					ok++;
 				}
 				catch (e) {
@@ -729,6 +1366,7 @@ Zotero.AutoAttach = {
 				}
 			}
 		}
+		await this.Journal.commit(run);
 		const pw = new Zotero.ProgressWindow();
 		pw.changeHeadline("AutoAttach");
 		pw.addDescription("Renamed " + ok + (skipped ? ", skipped " + skipped : ""));

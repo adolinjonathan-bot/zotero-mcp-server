@@ -54,6 +54,55 @@
       "extra": "",
       "year": "2019",
       "firstAuthor": "Silva"
+    },
+    {
+      "key": "GGGG7777",
+      "_comment": "Its DOI appears only in another document's reference list. Must not win.",
+      "title": "Soil carbon sequestration under conservation tillage",
+      "doi": "10.3333/soil77",
+      "url": "",
+      "extra": "",
+      "year": "2018",
+      "firstAuthor": "Nakamura"
+    },
+    {
+      "key": "HHHH8888",
+      "_comment": "Near-identical sibling of IIII9999 - together they exercise the margin rule.",
+      "title": "Maternal health outcomes in rural districts: baseline survey",
+      "doi": "",
+      "url": "",
+      "extra": "",
+      "year": "2021",
+      "firstAuthor": "Achieng"
+    },
+    {
+      "key": "IIII9999",
+      "title": "Maternal health outcomes in rural districts: endline survey",
+      "doi": "",
+      "url": "",
+      "extra": "",
+      "year": "2021",
+      "firstAuthor": "Achieng"
+    },
+    {
+      "key": "KKKK1111",
+      "_comment": "Its title appears in the body only as a hyphenated line break. Reachable solely because norm() rejoins split words.",
+      "title": "Barriers to contraception uptake among adolescent girls",
+      "doi": "",
+      "url": "",
+      "extra": "",
+      "year": "2023",
+      "firstAuthor": "Kamara"
+    },
+    {
+      "key": "JJJJ0000",
+      "_comment": "Reachable only by DOI. Its title appears nowhere in the file that matches it, so this pins the flattened-DOI branch and nothing else.",
+      "title": "Groundwater quality monitoring in peri-urban settlements",
+      "doi": "10.4444/gw2023",
+      "url": "",
+      "extra": "",
+      "year": "2023",
+      "firstAuthor": "Traore"
     }
   ],
   "sigs": [
@@ -104,6 +153,40 @@
       "doi": "",
       "arxiv": "",
       "text": "Quarterly Newsletter\n\nIssue 14\n\nStaff announcements, upcoming seminars, and a reminder that the canteen closes early on Fridays."
+    },
+    {
+      "_comment": "Its own DOI is in the front matter; a second DOI belongs to a cited work in the reference list. The reference-list DOI must not outrank the real one, and must not pull item GGGG7777 onto this file.",
+      "path": "/downloads/reef-recovery-2019.pdf",
+      "filename": "reef-recovery-2019.pdf",
+      "metaTitle": "",
+      "arxiv": "",
+      "text": "Marine Ecology Reports\n\nCoral reef recovery in the western Indian Ocean\n\nSilva, R. and Abdalla, H.\n\n2019\n\nhttps://doi.org/10.7777/reef42\n\nAbstract. We track bleaching recovery across eleven reef sites over a nine-year period.\n\nReferences\n\nNakamura, T. (2018) Soil carbon sequestration under conservation tillage. doi:10.3333/soil77"
+    },
+    {
+      "_comment": "The item DOI is present but PDF extraction split it across a line break, which an exact-string search cannot find and a flattened one can. Nothing else here points at JJJJ0000 - not the filename, not the body text - so if this pair appears, the flattened-DOI branch is what produced it.",
+      "path": "/downloads/wrb-2023-0417.pdf",
+      "filename": "wrb-2023-0417.pdf",
+      "metaTitle": "",
+      "arxiv": "",
+      "text": "Water Resources Bulletin\n\nTraore, M. and Diallo, S.\n\n2023\n\nDOI: 10.4444/\ngw2023\n\nWe report nitrate and coliform levels across sixty boreholes in three districts."
+    },
+    {
+      "_comment": "The item title is present in the body, but PDF extraction split 'contraception' across a line. Before norm() rejoined such words this scored on the filename alone; now the full-title branch fires.",
+      "path": "/downloads/jrh-2023-supplement.pdf",
+      "filename": "jrh-2023-supplement.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": "Journal of Reproductive Health\n\nKamara, F.\n\n2023\n\nBarriers to contra-\nception uptake among adolescent girls\n\nWe interviewed two hundred girls across six districts about access to services."
+    },
+    {
+      "_comment": "Matches two sibling items almost equally. Should be offered but never pre-ticked.",
+      "path": "/downloads/maternal-health-rural-districts-survey.pdf",
+      "filename": "maternal-health-rural-districts-survey.pdf",
+      "metaTitle": "",
+      "doi": "",
+      "arxiv": "",
+      "text": "Maternal health outcomes in rural districts\n\nAchieng, P.\n\n2021\n\nA survey of facility deliveries, antenatal attendance and referral times across four districts."
     }
   ]
 }

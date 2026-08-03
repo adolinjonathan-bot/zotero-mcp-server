@@ -37,6 +37,44 @@ body {
   margin-top: 3px;
 }
 
+/* ---------------------------------------------------------- online pill -- */
+
+/*
+ * Shown in the header of any run that made network requests, and only then.
+ *
+ * The pill is drawn here rather than in the SVG so it can use the system
+ * colours and follow Zotero's light/dark setting; globe.svg is just the glyph.
+ * It carries the source names and the request count, because "this went online"
+ * is not useful on its own - what left the machine and where it went is.
+ */
+#aa-online {
+  display: none;                 /* .on is set by the dialog when a run used the network */
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: CanvasText;
+  background: rgba(47, 127, 191, .13);
+  border: 1px solid rgba(47, 127, 191, .45);
+}
+
+#aa-online.on { display: inline-flex; }
+
+#aa-online img {
+  width: 12px;
+  height: 12px;
+  /* The glyph is a fixed blue; nudge it toward the text colour in dark mode so
+     it does not glow against the translucent pill. */
+  opacity: .9;
+}
+
+#aa-online b { font-weight: 600; }
+
+#aa-online .aa-sources { opacity: .75; }
+
 /* ----------------------------------------------------------------- tools -- */
 
 #aa-tools {
@@ -110,6 +148,25 @@ button:disabled {
   color: FieldText;
 }
 
+/*
+ * Column headings. Share the row's grid so the labels sit over the columns
+ * they name; without that they drift as soon as a command changes the widths.
+ */
+#aa-cols {
+  display: grid;
+  grid-template-columns: 24px 44px 1fr 1fr;
+  gap: 10px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: .55;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+#aa-cols.no-score,
+.aa-row.no-score { grid-template-columns: 24px 1fr 1fr; }
+
 .aa-row {
   display: grid;
   grid-template-columns: 24px 44px 1fr 1fr;
@@ -126,14 +183,72 @@ button:disabled {
 .aa-row.review { background: rgba(230, 160, 30, .10); }
 .aa-row.review:hover { background: rgba(230, 160, 30, .18); }
 
+/*
+ * A close contest: whatever the score, a second candidate was nearly as good.
+ * Marked with an edge rather than another background wash so it composes with
+ * .review instead of fighting it - a row can be both, and usually is.
+ */
+.aa-row.ambiguous { border-inline-start: 3px solid rgba(215, 90, 60, .75); }
+
+.aa-warn {
+  font-size: 11px;
+  margin-top: 2px;
+  color: rgb(190, 70, 45);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aa-warn { color: rgb(240, 145, 120); }
+}
+
 .aa-check {
   margin: 1px 0 0;
   accent-color: AccentColor;
 }
 
+/*
+ * Stands in for the checkbox on a row that reports rather than proposes. Same
+ * footprint so the grid does not shift, but unmistakably not a control.
+ */
+.aa-flag {
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: rgba(215, 90, 60, .85);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+.aa-row.readonly { background: rgba(215, 90, 60, .07); }
+.aa-row.readonly:hover { background: rgba(215, 90, 60, .12); }
+.aa-row.readonly .aa-name { opacity: .9; }
+
 .aa-score {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The margin sits under the score, quieter: it qualifies the number above it
+   rather than competing with it. */
+.aa-margin {
+  font-weight: normal;
+  font-size: 10px;
+  opacity: .55;
+  margin-top: 1px;
+}
+
+.aa-row.ambiguous .aa-margin {
+  opacity: 1;
+  color: rgb(190, 70, 45);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aa-row.ambiguous .aa-margin { color: rgb(240, 145, 120); }
 }
 
 .aa-row.review .aa-score { opacity: .8; }

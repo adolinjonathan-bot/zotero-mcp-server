@@ -16,8 +16,10 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const fixturesPath = process.argv[2];
-const referencePath = process.argv[3];
+const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const verbose = process.env.AA_VERBOSE || process.argv.includes("--verbose");
+const fixturesPath = args[0];
+const referencePath = args[1];
 
 if (!fixturesPath) {
 	console.error("usage: node test/verify-scoring.mjs <fixtures.json> [plan.json]");
@@ -71,12 +73,33 @@ for (const [k, v] of Object.entries(byReason).sort((a, b) => b[1] - a[1])) {
 	console.log(`  ${String(v).padStart(4)}  ${k}`);
 }
 
+// Per-row detail. A summary count cannot show that a row was matched to the
+// *wrong* item, or that a close contest was correctly left unticked, which is
+// most of what there is to get wrong.
+if (verbose) {
+	console.log("\nplan:");
+	for (const r of plan) {
+		const tick = r.checked ? "[x]" : "[ ]";
+		const flag = r.ambiguous ? "  AMBIGUOUS" : "";
+		console.log(`  ${tick} ${r.score.toFixed(2)} +${(r.margin ?? 0).toFixed(2)}`
+			+ `  ${r.filename}`);
+		console.log(`        -> ${r.itemKey}  ${r.itemTitle}`);
+		console.log(`        ${r.reason}${flag}`);
+		if (r.rivalTitle) console.log(`        rival: ${r.rivalTitle}`);
+	}
+	const unmatched = fx.sigs
+		.filter(s => !plan.some(r => r.filename === s.filename))
+		.map(s => s.filename);
+	if (unmatched.length) console.log("\nunmatched files:\n  " + unmatched.join("\n  "));
+}
+
 if (!referencePath) process.exit(0);
 
 // --- compare against the reference plan ------------------------------------
 const ref = JSON.parse(fs.readFileSync(referencePath, "utf8"));
 const refPairs = new Map(ref.matched.map(m => [m.filename, m.itemKey]));
 const gotPairs = new Map(plan.map(m => [m.filename, m.itemKey]));
+const gotRows = new Map(plan.map(m => [m.filename, m]));
 
 let agree = 0, disagree = 0, missing = 0;
 const problems = [];
@@ -89,6 +112,36 @@ for (const [file, key] of refPairs) {
 		problems.push(`  DIFFERENT ${file}\n            ref ${key}  got ${got}`);
 	}
 }
+
+/*
+ * Whether a row arrives pre-ticked is a separate assertion from which item it
+ * points at, and it is the one the margin rule governs. A reference entry that
+ * declares `checked` pins that too - without this, "offered but not ticked"
+ * would be a comment rather than a test.
+ */
+let tickWrong = 0;
+for (const m of ref.matched) {
+	if (typeof m.checked !== "boolean") continue;
+	const row = gotRows.get(m.filename);
+	if (!row || row.itemKey !== m.itemKey) continue;
+	if (!!row.checked !== m.checked) {
+		tickWrong++;
+		problems.push(`  TICK      ${m.filename}\n`
+			+ `            expected checked=${m.checked}, got ${!!row.checked}`
+			+ ` (score ${row.score}, margin ${row.margin})`);
+	}
+}
+
+/* Items that must never be matched to anything - decoys planted in the fixture. */
+let decoy = 0;
+for (const key of ref.mustNotMatch || []) {
+	const hit = plan.find(r => r.itemKey === key);
+	if (hit) {
+		decoy++;
+		problems.push(`  DECOY     ${key} should never match, but took ${hit.filename}`);
+	}
+}
+
 const extra = [...gotPairs.keys()].filter(f => !refPairs.has(f)).length;
 
 console.log(`\nagainst reference (${refPairs.size} pairs):`);
@@ -96,6 +149,8 @@ console.log(`  agree      ${agree}`);
 console.log(`  different  ${disagree}`);
 console.log(`  missing    ${missing}`);
 console.log(`  extra      ${extra}   (new pairs the reference did not have)`);
+console.log(`  tick wrong ${tickWrong}`);
+console.log(`  decoy hit  ${decoy}`);
 if (problems.length) console.log("\n" + problems.slice(0, 20).join("\n"));
 
-process.exit(disagree + missing === 0 ? 0 : 1);
+process.exit(disagree + missing + tickWrong + decoy === 0 ? 0 : 1);

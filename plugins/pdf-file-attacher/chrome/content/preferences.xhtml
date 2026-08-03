@@ -37,6 +37,48 @@
   </groupbox>
 
   <groupbox>
+    <label><html:h2>Commands that use the internet</html:h2></label>
+    <description style="opacity:.7;">
+      These carry a globe icon and an "Online" label in the menu, and say what
+      they queried when they finish. Nothing else in this plugin sends anything
+      anywhere.
+    </description>
+    <hbox align="center">
+      <label value="Your email address (optional)"/>
+      <html:input type="email" style="flex:1;" placeholder="you@example.org"
+                  preference="extensions.zotero.autoattach.contactEmail"/>
+    </hbox>
+    <description style="opacity:.7;">
+      OpenAlex asks for an email so it can get in touch with heavy users, and
+      routes requests that supply one through a faster pool. It is sent as a
+      query parameter with each lookup. Leave it blank and the checks still
+      work.
+    </description>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Record keeping</html:h2></label>
+    <description style="opacity:.7;">
+      Every run that changes something is recorded, and can be reversed from
+      Tools → AutoAttach: Undo a Run. The last 50 runs are kept.
+    </description>
+    <checkbox label="Write a CSV report of every run"
+              preference="extensions.zotero.autoattach.writeRunReport"/>
+    <description style="opacity:.7;">
+      One file per run in the autoattach-reports folder, listing every decision
+      — what was matched, what was offered and declined, what matched nothing,
+      and which items still have no PDF. Tools → Open Reports Folder.
+    </description>
+    <checkbox label="Also add a note to each item saying what was changed"
+              preference="extensions.zotero.autoattach.writeProvenanceNote"/>
+    <description style="opacity:.7;">
+      Useful when someone else has to be able to audit the library. It is a
+      child note rather than a line in Extra, because unrecognised Extra lines
+      are handed to the citation processor and can surface in a bibliography.
+    </description>
+  </groupbox>
+
+  <groupbox>
     <label><html:h2>Matching</html:h2></label>
     <checkbox label="Skip items that already have a PDF"
               preference="extensions.zotero.autoattach.skipItemsWithPdf"/>
@@ -52,6 +94,17 @@
                   preference="extensions.zotero.autoattach.reviewThreshold"/>
       <label value="% confidence"/>
     </hbox>
+    <hbox align="center">
+      <label value="Never tick automatically unless the runner-up is at least"/>
+      <html:input type="number" min="0" max="30" style="width:5em;"
+                  preference="extensions.zotero.autoattach.minMargin"/>
+      <label value="% behind"/>
+    </hbox>
+    <description style="opacity:.7;">
+      A 86% match whose next-best is 85% is a coin flip; a 86% whose next-best
+      is 30% is not. Close contests are always shown for review, however high
+      the score. Set to 0 to go back to judging on score alone.
+    </description>
     <hbox align="center">
       <label value="Pages of each PDF to read"/>
       <html:input type="number" min="1" max="10" style="width:5em;"

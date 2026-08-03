@@ -20,6 +20,16 @@ async function startup({ id, version, rootURI }, reason) {
 	]);
 
 	Services.scriptloader.loadSubScript(rootURI + "chrome/content/autoattach.js");
+	// Commands live in their own files and hang off Zotero.AutoAttach, so each
+	// stays readable on its own and the core does not grow a section per
+	// command. Loaded after the core, which they reach through Zotero.AutoAttach.
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/journal.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/report.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/language.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/verify.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/authority.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/dois.js");
+	Services.scriptloader.loadSubScript(rootURI + "chrome/content/retractions.js");
 
 	Zotero.AutoAttach.init({ id, version, rootURI });
 	Zotero.AutoAttach.addToAllWindows();

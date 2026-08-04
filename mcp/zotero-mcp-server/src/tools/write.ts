@@ -378,6 +378,55 @@ Returns the new collection's key, for use with zotero_add_items_to_collection.`,
     }
   );
 
+  // ---- zotero_delete_collection ----
+  const DeleteCollectionInput = z
+    .object({
+      collection_key: z.string().min(1),
+      current_version: z
+        .number()
+        .int()
+        .describe("The collection's current 'version', from zotero_list_collections"),
+    })
+    .strict();
+
+  server.registerTool(
+    "zotero_delete_collection",
+    {
+      title: "Delete Zotero Collection",
+      description: `Delete a collection (folder).
+
+Args:
+  - collection_key (string, required)
+  - current_version (number, required): from zotero_list_collections
+
+The items inside are NOT deleted - they stay in the library and in any other collection they belong to, and become unfiled if this was their only one. Deleting a collection removes the folder, not its contents.
+
+Sub-collections of the deleted collection are removed with it. Check with zotero_list_collections(parent_collection_key=...) first if that matters.
+
+This is destructive and syncs to every device. Confirm with the user before calling.`,
+      inputSchema: DeleteCollectionInput.shape,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (params: z.infer<typeof DeleteCollectionInput>) => {
+      try {
+        await zoteroRequest<undefined>(`collections/${params.collection_key}`, {
+          method: "DELETE",
+          ifUnmodifiedSinceVersion: params.current_version,
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Deleted collection ${params.collection_key}. Any items it held remain in the library.`,
+            },
+          ],
+        };
+      } catch (err) {
+        return errorContent(err);
+      }
+    }
+  );
+
   // ---- zotero_add_items_to_collection ----
   const AddItemsToCollectionInput = z
     .object({

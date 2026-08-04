@@ -10,7 +10,7 @@ accounting - rather than as a demo.
 
 | Component | Runs where | Status |
 | --- | --- | --- |
-| [`mcp/zotero-mcp-server`](mcp/zotero-mcp-server/) | Any MCP client, or as a standalone CLI | **v1.1.0** |
+| [`mcp/zotero-mcp-server`](mcp/zotero-mcp-server/) | Any MCP client, or as a standalone CLI | **v1.2.0** |
 | [`plugins/pdf-file-attacher`](plugins/pdf-file-attacher/) (AutoAttach) | Inside the Zotero desktop app (`.xpi`) | **v1.0.1** |
 | [`agent-skills/`](agent-skills/) | Loaded by an AI agent | planned |
 | [`core/`](core/) | Shared libraries | not yet needed |
@@ -19,7 +19,7 @@ accounting - rather than as a demo.
 ```
 zotero-toolkit/
 ├── mcp/                      # MCP servers (npm workspaces)
-│   └── zotero-mcp-server/    # 17 tools over the Zotero Web API, plus a CLI
+│   └── zotero-mcp-server/    # 24 tools + 3 prompts over the Zotero Web API, plus a CLI
 ├── plugins/                  # Zotero .xpi add-ons, using Zotero's internal API
 ├── agent-skills/             # research workflows for AI agents
 ├── core/                     # shared libraries, once >1 package needs them

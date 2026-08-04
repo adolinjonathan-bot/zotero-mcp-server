@@ -126,6 +126,33 @@ export async function zoteroRequest<T>(
   };
 }
 
+/**
+ * Request a schema endpoint that is not scoped to a library, e.g. `itemTypes` or
+ * `itemTypeFields?itemType=book`. These describe Zotero itself rather than the
+ * user's data, so they take no library prefix.
+ */
+export async function zoteroSchemaRequest<T>(
+  path: string,
+  query: Record<string, string | undefined> = {}
+): Promise<T> {
+  const url = new URL(`${ZOTERO_API_BASE}/${path}`);
+  for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, v);
+
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), { headers: { "Zotero-API-Version": ZOTERO_API_VERSION } });
+  } catch (err) {
+    throw new ZoteroApiError(
+      `Network error contacting Zotero API: ${err instanceof Error ? err.message : String(err)}`,
+      0
+    );
+  }
+
+  const text = await response.text();
+  if (!response.ok) throw new ZoteroApiError(actionableErrorMessage(response.status, text), response.status, text);
+  return JSON.parse(text) as T;
+}
+
 function actionableErrorMessage(status: number, body: string): string {
   switch (status) {
     case 400:

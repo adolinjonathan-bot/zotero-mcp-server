@@ -96,7 +96,7 @@ Troubleshooting:
 
 ## Tools provided
 
-17 tools.
+24 tools and 3 prompts.
 
 **Search and browse**
 - `zotero_search_items` - search title, creator and PDF full text, with type/tag/collection filters, boolean syntax, sorting and pagination
@@ -112,14 +112,45 @@ Troubleshooting:
 - `zotero_export_items` - export as RIS, BibTeX, BibLaTeX, CSL JSON, CSV, MODS, TEI and more
 - `zotero_get_citations` - formatted bibliography and in-text citations in any CSL style
 
+**Batch** (up to 50 items per call)
+- `zotero_get_items` - fetch many items in one request
+- `zotero_add_tags` / `zotero_remove_tags` - tag many items, merging rather than replacing
+- `zotero_delete_items` - trash or permanently delete many items
+- `zotero_remove_items_from_collection` - unfile without deleting
+
 **Write**
 - `zotero_create_item` - add a new reference
 - `zotero_update_item` - partially edit an existing item (version-checked)
 - `zotero_delete_item` - trash an item, or permanently delete it (version-checked)
 - `zotero_restore_item` - restore a trashed item, collections intact
 - `zotero_create_note` - add a standalone or child note
-- `zotero_create_collection` - add a new collection/folder
+- `zotero_create_collection` / `zotero_delete_collection` - manage folders
 - `zotero_add_items_to_collection` - file existing items into a collection
+
+**Schema**
+- `zotero_get_item_type_schema` - valid fields and creator types for an item type
+
+## Prompts
+
+Reusable review workflows the client can offer directly. Tools provide capability;
+these provide method.
+
+| Prompt | What it does |
+| --- | --- |
+| `screen_for_inclusion` | Screens items against stated criteria, shows decisions for confirmation *before* writing, then records them as tags and notes |
+| `extract_data` | Reads full text and pulls the same fields from every study into an extraction table, quoting the source sentence for each number |
+| `prisma_counts` | Produces PRISMA record counts, correctly excluding standalone attachments |
+
+## Editing tags safely
+
+`zotero_update_item` replaces the whole `tags` array, so using it to "add a tag"
+silently drops every other tag on the item. `zotero_add_tags` and
+`zotero_remove_tags` merge instead, across up to 50 items at once. Prefer them.
+
+The same asymmetry applies to collections: an item's membership is a property of the
+**item**, not the collection. `zotero_remove_items_from_collection` edits the item's
+`collections` array, because Zotero has no working endpoint for removing a single
+item from a collection - that URL answers HTTP 500.
 
 ### Searching effectively
 

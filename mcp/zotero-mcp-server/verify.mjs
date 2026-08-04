@@ -72,7 +72,13 @@ const EXPECTED_TOOLS = [
   // v1.1
   "zotero_export_items", "zotero_get_citations", "zotero_get_item_fulltext",
   "zotero_list_trash", "zotero_restore_item",
+  // v1.2
+  "zotero_get_items", "zotero_get_item_type_schema", "zotero_add_tags",
+  "zotero_remove_tags", "zotero_delete_items", "zotero_remove_items_from_collection",
+  "zotero_delete_collection",
 ];
+
+const EXPECTED_PROMPTS = ["screen_for_inclusion", "extract_data", "prisma_counts"];
 
 try {
   const init = await rpc("initialize", {
@@ -98,6 +104,25 @@ try {
   check("zotero_search_items.query is optional (tag/type-only browsing)",
     !(searchSchema?.required || []).includes("query"),
     `required = [${(searchSchema?.required || []).join(", ")}]`);
+
+  // Destructive tools must be annotated so a client can gate them.
+  const destructive = ["zotero_delete_item", "zotero_delete_items"];
+  const unflagged = destructive.filter((n) => tools.find((t) => t.name === n)?.annotations?.destructiveHint !== true);
+  check("delete tools carry destructiveHint", unflagged.length === 0, unflagged.join(", "));
+
+  const pr = await rpc("prompts/list", {});
+  const prompts = (pr.result?.prompts || []).map((p) => p.name).sort();
+  const missingPrompts = EXPECTED_PROMPTS.filter((p) => !prompts.includes(p));
+  check(`prompts/list returns ${EXPECTED_PROMPTS.length} workflows`, missingPrompts.length === 0,
+    prompts.length ? prompts.join(", ") : "none");
+
+  const got = await rpc("prompts/get", {
+    name: "prisma_counts",
+    arguments: { collection: "test" },
+  });
+  check("prompts/get renders a workflow",
+    !!got.result?.messages?.[0]?.content?.text?.includes("PRISMA"),
+    (got.result?.messages?.[0]?.content?.text || got.error?.message || "").slice(0, 80));
 
   if (!live) {
     const r = await rpc("tools/call", { name: "zotero_list_tags", arguments: {} });

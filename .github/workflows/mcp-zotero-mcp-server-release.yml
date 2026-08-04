@@ -59,9 +59,14 @@ jobs:
       #   npm i -g zotero-mcp-server-<version>.tgz
       # which puts both the server and the read-only CLI on PATH. v1.0.0 had no
       # assets at all, so installing meant cloning and building by hand.
+      # --pack-destination does not create the directory, and npm fails rather
+      # than falling back to the current one.
       - name: Pack tarball
         working-directory: mcp/zotero-mcp-server
-        run: npm pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/release-assets"
+          npm pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
+          ls -l "$GITHUB_WORKSPACE/release-assets"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

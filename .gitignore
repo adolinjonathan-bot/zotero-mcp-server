@@ -7,6 +7,10 @@ build/
 # Built Zotero plugins are release assets, not source. See plugins/README.md.
 *.xpi
 
+# Packed tarballs are release assets too, built by the release workflow.
+release-assets/
+*.tgz
+
 # Never commit credentials.
 .env
 *.local

@@ -49,8 +49,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Completes a real MCP handshake over stdio and checks all 12 tool
-      # schemas. Needs no credentials, so it gates the release safely.
+      # Completes a real MCP handshake over stdio, checks every tool schema and
+      # the registered prompts. Needs no credentials, so it gates the release
+      # safely.
       - name: Verify
         run: npm run verify
 

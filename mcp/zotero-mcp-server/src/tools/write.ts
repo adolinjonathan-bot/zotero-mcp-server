@@ -224,6 +224,62 @@ This is a destructive operation, and the library is synced - the deletion propag
     }
   );
 
+  // ---- zotero_restore_item ----
+  const RestoreItemInput = z
+    .object({
+      item_key: z.string().min(1).describe("Key of a trashed item, from zotero_list_trash"),
+      current_version: z
+        .number()
+        .int()
+        .describe("The item's current 'version', from zotero_list_trash or zotero_get_item"),
+    })
+    .strict();
+
+  server.registerTool(
+    "zotero_restore_item",
+    {
+      title: "Restore Zotero Item From Trash",
+      description: `Restore a trashed item back into the library.
+
+Args:
+  - item_key (string, required): from zotero_list_trash
+  - current_version (number, required): the item's version, to avoid acting on a stale read
+
+The item returns to whichever collections it belonged to before deletion - Zotero keeps that membership while an item sits in the trash, so nothing needs re-filing afterwards.
+
+This is the inverse of zotero_delete_item with permanent=false. An item deleted with permanent=true is gone and cannot be restored.`,
+      inputSchema: RestoreItemInput.shape,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (params: z.infer<typeof RestoreItemInput>) => {
+      try {
+        await zoteroRequest<undefined>(`items/${params.item_key}`, {
+          method: "PATCH",
+          body: { deleted: 0 },
+          ifUnmodifiedSinceVersion: params.current_version,
+        });
+        const { data: restored } = await zoteroRequest<ZoteroItem>(`items/${params.item_key}`);
+        const collections = restored.data.collections || [];
+        return {
+          content: [
+            {
+              type: "text",
+              text: truncate(
+                `Restored from trash:\n\n${itemToMarkdown(restored)}\n\n${
+                  collections.length
+                    ? `Back in ${collections.length} collection(s): ${collections.join(", ")}`
+                    : "This item is not in any collection."
+                }`
+              ),
+            },
+          ],
+        };
+      } catch (err) {
+        return errorContent(err);
+      }
+    }
+  );
+
   // ---- zotero_create_note ----
   const CreateNoteInput = z
     .object({

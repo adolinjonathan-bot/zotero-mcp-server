@@ -33,12 +33,38 @@ export function registerReadTools(server: McpServer): void {
       item_type: z
         .string()
         .optional()
-        .describe("Restrict to a Zotero item type, e.g. 'journalArticle', 'book', 'report'"),
-      tag: z.string().optional().describe("Restrict to items with this exact tag"),
+        .describe(
+          "Restrict to a Zotero item type, e.g. 'journalArticle'. Boolean syntax: 'book || thesis' for either, '-attachment' to exclude."
+        ),
+      tag: z
+        .string()
+        .optional()
+        .describe(
+          "Restrict by tag. Boolean syntax: '-Screened' for items WITHOUT that tag, 'a || b' for either. Exact match, so check spelling with zotero_list_tags."
+        ),
       collection_key: z
         .string()
         .optional()
         .describe("Restrict the search to a single collection, by its key"),
+      qmode: z
+        .enum(["everything", "titleCreatorYear"])
+        .default("everything")
+        .describe(
+          "'everything' also searches the full text of attached PDFs; 'titleCreatorYear' matches only title, creator and year, which is far more precise"
+        ),
+      sort: z
+        .enum([
+          "dateAdded", "dateModified", "title", "creator", "date", "itemType",
+          "publisher", "publicationTitle", "journalAbbreviation", "language",
+          "accessDate", "libraryCatalog", "callNumber", "rights",
+        ])
+        .optional()
+        .describe("Field to sort by. Omit for Zotero's default (relevance for searches, dateModified otherwise)."),
+      direction: z.enum(["asc", "desc"]).optional().describe("Sort direction; defaults to Zotero's per-field default"),
+      include_trashed: z
+        .boolean()
+        .default(false)
+        .describe("Include items currently in the trash"),
       limit: z.number().int().min(1).max(100).default(25).describe("Max results to return (1-100)"),
       start: z.number().int().min(0).default(0).describe("Offset for pagination"),
       response_format: FormatSchema,
@@ -53,20 +79,31 @@ export function registerReadTools(server: McpServer): void {
 
 Args:
   - query (string, optional): search text. Omit it to browse by filter alone.
-  - item_type (string, optional): filter to one Zotero item type (e.g. "journalArticle")
-  - tag (string, optional): filter to items carrying this exact tag
+  - item_type (string, optional): item type filter; supports boolean syntax
+  - tag (string, optional): tag filter; supports boolean syntax
   - collection_key (string, optional): search within one collection only
+  - qmode ('everything' | 'titleCreatorYear', default 'everything')
+  - sort (optional) and direction ('asc' | 'desc', optional)
+  - include_trashed (boolean, default false)
   - limit (number, default 25, max 100)
   - start (number, default 0): pagination offset
   - response_format ('markdown' | 'json', default 'markdown')
 
-Returns matching items with key, title, creators, date, tags, and abstract. Use the item 'key' with zotero_get_item, zotero_update_item, or zotero_get_item_children for further work.
+Returns matching items with key, title, creators, date, tags, and abstract. Use the item 'key' with zotero_get_item, zotero_get_item_fulltext, zotero_update_item, or zotero_get_item_children for further work.
+
+Boolean filter syntax (item_type and tag):
+  - '-x'      NOT: items lacking that tag/type - e.g. tag="-SCREENING:Included" finds everything not yet included
+  - 'x || y'  either one - e.g. item_type="book || thesis"
+
+Note 'everything' mode also matches text inside attached PDFs, which is powerful but noisy; use 'titleCreatorYear' when the user means the title or author specifically.
 
 Does NOT create or modify anything - read-only.
 
 Examples:
-  - Use when: "Find items in my library about digital youth mentorship" -> query="digital youth mentorship"
+  - Use when: "Find items about digital youth mentorship" -> query="digital youth mentorship"
   - Use when: "Show journal articles tagged 'AI literacy'" -> omit query, item_type="journalArticle", tag="AI literacy"
+  - Use when: "What haven't I screened yet?" -> omit query, tag="-SCREENING:Included"
+  - Use when: "The 20 most recently added items" -> omit query, sort="dateAdded", direction="desc", limit=20
   - Don't use when: you already have the item key (use zotero_get_item instead)`,
       inputSchema: SearchItemsInput.shape,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -85,9 +122,12 @@ Examples:
           query: {
             // Sending an empty q with qmode=everything makes Zotero return nothing;
             // omit both so type/tag/collection filters can be used on their own.
-            ...(hasQuery ? { q: params.query, qmode: "everything" } : {}),
+            ...(hasQuery ? { q: params.query, qmode: params.qmode } : {}),
             itemType: params.item_type,
             tag: params.tag,
+            sort: params.sort,
+            direction: params.direction,
+            ...(params.include_trashed ? { includeTrashed: 1 } : {}),
             limit: params.limit,
             start: params.start,
           },
@@ -304,6 +344,56 @@ Returns the items in the collection (not sub-collections). For a broader text se
           params.response_format === ResponseFormat.JSON
             ? JSON.stringify(items, null, 2)
             : header + itemsToMarkdown(items);
+        return { content: [{ type: "text", text: truncate(text) }] };
+      } catch (err) {
+        return errorContent(err);
+      }
+    }
+  );
+
+  // ---- zotero_list_trash ----
+  const ListTrashInput = z
+    .object({
+      limit: z.number().int().min(1).max(100).default(50),
+      start: z.number().int().min(0).default(0),
+      response_format: FormatSchema,
+    })
+    .strict();
+
+  server.registerTool(
+    "zotero_list_trash",
+    {
+      title: "List Zotero Trash",
+      description: `List the items currently in the Zotero trash.
+
+Args:
+  - limit (number, default 50, max 100)
+  - start (number, default 0)
+  - response_format ('markdown' | 'json', default 'markdown')
+
+Returns deleted items with their keys and versions, which zotero_restore_item needs. Zotero never empties the trash automatically, so anything deleted is still here until the user empties it manually.
+
+Use before restoring, to confirm what is recoverable, and to check what a deletion actually removed.
+
+Does NOT modify anything - read-only.`,
+      inputSchema: ListTrashInput.shape,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (params: z.infer<typeof ListTrashInput>) => {
+      try {
+        const { data, totalResults } = await zoteroRequest<ZoteroItem[]>("items/trash", {
+          query: { limit: params.limit, start: params.start },
+        });
+        // Child notes/attachments are trashed alongside their parents; listing only
+        // top-level entries keeps the count meaningful.
+        const items = (data || []).filter((i) => !i.data.parentItem);
+        if (!items.length) {
+          return { content: [{ type: "text", text: "The trash is empty." }] };
+        }
+        const text =
+          params.response_format === ResponseFormat.JSON
+            ? JSON.stringify(items, null, 2)
+            : `${totalResults ?? items.length} entr(ies) in trash, ${items.length} of them top-level items:\n\n${itemsToMarkdown(items)}`;
         return { content: [{ type: "text", text: truncate(text) }] };
       } catch (err) {
         return errorContent(err);

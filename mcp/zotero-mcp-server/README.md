@@ -96,21 +96,65 @@ Troubleshooting:
 
 ## Tools provided
 
-**Read**
-- `zotero_search_items` - full-text/title/creator search, with type/tag/collection filters
+17 tools.
+
+**Search and browse**
+- `zotero_search_items` - search title, creator and PDF full text, with type/tag/collection filters, boolean syntax, sorting and pagination
 - `zotero_get_item` - fetch one item's full metadata
 - `zotero_get_item_children` - list an item's attachments and notes
 - `zotero_list_collections` - list top-level or nested collections
 - `zotero_get_collection_items` - list items filed under a collection
 - `zotero_list_tags` - list/search tags in use
+- `zotero_list_trash` - list recoverable deleted items
+
+**Content**
+- `zotero_get_item_fulltext` - read the indexed text of a PDF, in chunks for long papers
+- `zotero_export_items` - export as RIS, BibTeX, BibLaTeX, CSL JSON, CSV, MODS, TEI and more
+- `zotero_get_citations` - formatted bibliography and in-text citations in any CSL style
 
 **Write**
 - `zotero_create_item` - add a new reference
 - `zotero_update_item` - partially edit an existing item (version-checked)
-- `zotero_delete_item` - delete an item (version-checked)
+- `zotero_delete_item` - trash an item, or permanently delete it (version-checked)
+- `zotero_restore_item` - restore a trashed item, collections intact
 - `zotero_create_note` - add a standalone or child note
 - `zotero_create_collection` - add a new collection/folder
 - `zotero_add_items_to_collection` - file existing items into a collection
+
+### Searching effectively
+
+`item_type` and `tag` accept Zotero's boolean syntax, which turns search into a
+review-management tool:
+
+| Query | Meaning |
+| --- | --- |
+| `tag="-SCREENING:Included"` | everything **not** yet marked included |
+| `item_type="book \|\| thesis"` | either type |
+| `item_type="-attachment"` | real references only, excluding standalone files |
+| `sort="dateAdded", direction="desc"` | most recently added first |
+| `qmode="titleCreatorYear"` | match title/author/year only, ignoring PDF text |
+
+`qmode` defaults to `everything`, which also searches inside attached PDFs - powerful,
+but it will match a paper that merely mentions a term in passing.
+
+### Reading full text
+
+`zotero_get_item_fulltext` accepts either a reference key or an attachment key; given
+a reference, it finds the indexed attachment itself. It returns Zotero's own search
+index rather than re-parsing the file, so a scan without OCR yields nothing - the tool
+says so explicitly instead of returning silence. Long documents are read in chunks via
+`start_at`.
+
+### Exporting and citing
+
+```
+zotero_export_items(export_format="ris", collection_key="ABCD1234")
+zotero_get_citations(item_keys=["A","B"], style="vancouver")
+```
+
+`ris` suits Covidence, Rayyan, EndNote and Mendeley; `csv` gives one row per item for
+Excel or data extraction; `bibtex`/`biblatex` suit LaTeX. Citations render through
+Zotero's own CSL engine, so they match the desktop app exactly.
 
 ## Notes
 
@@ -126,8 +170,8 @@ Troubleshooting:
 - **The library is synced.** Any create, update or delete made here propagates to
   zotero.org and down to the desktop app on its next sync. There is no "web only"
   change.
-- This server does not download or extract PDF file contents; it works with Zotero's
-  bibliographic metadata, notes, and full-text search index.
+- `zotero_get_item_fulltext` reads Zotero's full-text **index**, not the PDF file
+  itself. The server never downloads attachment binaries.
 - `zotero_search_items` takes an optional `query`. Omit it to browse by `item_type`,
   `tag`, or `collection_key` alone (e.g. every item tagged "AI literacy").
 - Searches use the API's `/top` endpoints, so results are the references themselves

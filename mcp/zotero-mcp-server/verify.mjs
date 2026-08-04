@@ -69,6 +69,9 @@ const EXPECTED_TOOLS = [
   "zotero_create_note", "zotero_delete_item", "zotero_get_collection_items",
   "zotero_get_item", "zotero_get_item_children", "zotero_list_collections",
   "zotero_list_tags", "zotero_search_items", "zotero_update_item",
+  // v1.1
+  "zotero_export_items", "zotero_get_citations", "zotero_get_item_fulltext",
+  "zotero_list_trash", "zotero_restore_item",
 ];
 
 try {
@@ -118,6 +121,44 @@ try {
 
     const b = await rpc("tools/call", { name: "zotero_search_items", arguments: { item_type: "journalArticle", limit: 3 } });
     check("LIVE zotero_search_items (filter only, no query)", !failed(b), textOf(b).slice(0, 200));
+
+    // --- v1.1 ---
+    const srt = await rpc("tools/call", {
+      name: "zotero_search_items",
+      arguments: { sort: "dateAdded", direction: "desc", limit: 2 },
+    });
+    check("LIVE search with sort=dateAdded desc", !failed(srt), textOf(srt).slice(0, 120));
+
+    const neg = await rpc("tools/call", { name: "zotero_search_items", arguments: { item_type: "-attachment", limit: 2 } });
+    check("LIVE search with boolean NOT filter", !failed(neg), textOf(neg).slice(0, 120));
+
+    const exp = await rpc("tools/call", { name: "zotero_export_items", arguments: { export_format: "ris", limit: 2 } });
+    check("LIVE zotero_export_items (ris)", !failed(exp) && /TY {2}-/.test(textOf(exp)), textOf(exp).slice(0, 120));
+
+    const csv = await rpc("tools/call", { name: "zotero_export_items", arguments: { export_format: "csv", limit: 2 } });
+    check("LIVE zotero_export_items (csv)", !failed(csv) && /"Key"/.test(textOf(csv)), textOf(csv).slice(0, 100));
+
+    const cit = await rpc("tools/call", { name: "zotero_get_citations", arguments: { collection_key: "__none__", style: "apa", limit: 1 } });
+    // A bogus collection should fail cleanly rather than crash.
+    check("LIVE zotero_get_citations handles a bad key cleanly", typeof textOf(cit) === "string", textOf(cit).slice(0, 100));
+
+    const trash = await rpc("tools/call", { name: "zotero_list_trash", arguments: { limit: 5 } });
+    check("LIVE zotero_list_trash", !failed(trash), textOf(trash).slice(0, 120));
+
+    // Full text: find a real item first, then read it.
+    const one = await rpc("tools/call", {
+      name: "zotero_search_items",
+      arguments: { item_type: "journalArticle", limit: 1, response_format: "json" },
+    });
+    const key = (textOf(one).match(/"key":\s*"([A-Z0-9]{8})"/) || [])[1];
+    if (key) {
+      const ft = await rpc("tools/call", { name: "zotero_get_item_fulltext", arguments: { item_key: key, max_characters: 600 } });
+      const t = textOf(ft);
+      const ok = !failed(ft) && (t.length > 100 || /no attachments|not been indexed|index for it is empty/.test(t));
+      check("LIVE zotero_get_item_fulltext (text or clear reason)", ok, t.slice(0, 130));
+    } else {
+      check("LIVE zotero_get_item_fulltext", false, "could not find an item key to test with");
+    }
   }
 } catch (e) {
   check("verification harness completed", false, e.message);

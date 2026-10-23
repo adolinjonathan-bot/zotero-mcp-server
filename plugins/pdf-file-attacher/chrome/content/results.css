@@ -1,10 +1,9 @@
 /*
  * Review dialog styling.
  *
- * Colours are CSS system colours (Canvas, Field, AccentColor, ...) rather than
- * fixed hex values, so the dialog follows Zotero's light/dark setting without a
- * media query and without depending on Zotero's own stylesheets, which are not
- * part of the plugin's chrome package.
+ * Colours use CSS system colours (Canvas, Field, AccentColor, ...) combined
+ * with translucent semantic tints so the dialog follows Zotero's light/dark
+ * setting automatically.
  */
 
 html, body {
@@ -16,71 +15,221 @@ body {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 12px 14px 14px;
-  gap: 8px;
+  padding: 14px 16px;
+  gap: 10px;
   background: Canvas;
   color: CanvasText;
   font: message-box;
   font-size: 13px;
-  /* A dialog is not a document; dragging a selection across it is only ever
-     accidental. Rows are click-to-toggle. */
   user-select: none;
 }
 
 /* ------------------------------------------------------------------ head -- */
 
-#aa-summary { font-weight: 600; }
+#aa-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: Field;
+  color: FieldText;
+  border: 1px solid rgba(128, 128, 128, .28);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+#aa-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#aa-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+#aa-logo {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+#aa-headlines {
+  min-width: 0;
+}
+
+#aa-summary {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
 
 #aa-sub {
-  opacity: .7;
+  opacity: .72;
   font-size: 12px;
-  margin-top: 3px;
+  margin-top: 2px;
+}
+
+#aa-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#aa-notes:empty {
+  display: none;
+}
+
+.aa-note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  background: rgba(128, 128, 128, .11);
+  border: 1px solid rgba(128, 128, 128, .22);
+}
+
+.aa-note-chip.warn {
+  background: rgba(230, 145, 30, .14);
+  border-color: rgba(230, 145, 30, .42);
 }
 
 /* ---------------------------------------------------------- online pill -- */
 
-/*
- * Shown in the header of any run that made network requests, and only then.
- *
- * The pill is drawn here rather than in the SVG so it can use the system
- * colours and follow Zotero's light/dark setting; globe.svg is just the glyph.
- * It carries the source names and the request count, because "this went online"
- * is not useful on its own - what left the machine and where it went is.
- */
 #aa-online {
-  display: none;                 /* .on is set by the dialog when a run used the network */
+  display: none;
   align-items: center;
-  gap: 5px;
-  align-self: flex-start;
-  margin-top: 6px;
-  padding: 2px 8px 2px 6px;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 10px 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: CanvasText;
-  background: rgba(47, 127, 191, .13);
+  background: rgba(47, 127, 191, .14);
   border: 1px solid rgba(47, 127, 191, .45);
 }
 
 #aa-online.on { display: inline-flex; }
 
 #aa-online img {
-  width: 12px;
-  height: 12px;
-  /* The glyph is a fixed blue; nudge it toward the text colour in dark mode so
-     it does not glow against the translucent pill. */
-  opacity: .9;
+  width: 13px;
+  height: 13px;
+  opacity: .92;
 }
 
 #aa-online b { font-weight: 600; }
 
-#aa-online .aa-sources { opacity: .75; }
+#aa-online .aa-sources { opacity: .8; }
 
-/* ----------------------------------------------------------------- tools -- */
+/* --------------------------------------------------------------- toolbar -- */
+
+#aa-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#aa-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aa-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  color: CanvasText;
+  border: 1px solid rgba(128, 128, 128, .32);
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+
+.aa-tab:hover:not(:disabled) {
+  background: rgba(128, 128, 128, .1);
+  border-color: rgba(128, 128, 128, .55);
+}
+
+.aa-tab.active {
+  background: AccentColor;
+  color: AccentColorText;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.aa-tab-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(128, 128, 128, .18);
+}
+
+.aa-tab.active .aa-tab-badge {
+  background: rgba(255, 255, 255, .24);
+  color: AccentColorText;
+}
+
+.aa-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.aa-dot-auto { background: rgb(34, 160, 90); }
+.aa-dot-review { background: rgb(225, 145, 25); }
+.aa-dot-readonly { background: rgb(215, 80, 55); }
 
 #aa-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#aa-search-wrap {
+  flex: 1 1 220px;
+  min-width: 180px;
+  display: flex;
+}
+
+#aa-search {
+  width: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, .4);
+  background: Field;
+  color: FieldText;
+  outline: none;
+}
+
+#aa-search:focus {
+  border-color: AccentColor;
+  box-shadow: 0 0 0 2px rgba(47, 127, 191, .22);
+}
+
+#aa-bulk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 #aa-legend {
@@ -88,8 +237,8 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  opacity: .7;
-  font-size: 11px;
+  opacity: .75;
+  font-size: 11.5px;
 }
 
 .aa-swatch {
@@ -97,23 +246,26 @@ body {
   height: 10px;
   border-radius: 3px;
   background: rgba(230, 160, 30, .45);
-  border: 1px solid rgba(230, 160, 30, .8);
+  border: 1px solid rgba(230, 160, 30, .85);
 }
 
 button {
   font: inherit;
-  padding: 4px 11px;
-  border-radius: 5px;
-  border: 1px solid rgba(128, 128, 128, .45);
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, .4);
   background: ButtonFace;
   color: ButtonText;
+  cursor: pointer;
 }
 
 button:hover:not(:disabled) { border-color: rgba(128, 128, 128, .75); }
 button:active:not(:disabled) { filter: brightness(.94); }
 
 button:disabled {
-  opacity: .5;
+  opacity: .45;
+  cursor: default;
 }
 
 .aa-primary {
@@ -121,147 +273,243 @@ button:disabled {
   color: AccentColorText;
   border-color: transparent;
   font-weight: 600;
+  padding: 6px 16px;
 }
 
 .aa-primary:disabled {
   background: ButtonFace;
   color: ButtonText;
-  border-color: rgba(128, 128, 128, .45);
+  border-color: rgba(128, 128, 128, .4);
   font-weight: normal;
 }
 
 /* ------------------------------------------------------------------ list -- */
 
-/*
- * flex:1 with min-height:0 is what makes the list - and only the list - absorb
- * the leftover height. Without min-height:0 a flex item refuses to shrink below
- * its content, so a long plan pushes the footer off the bottom of the window.
- */
 #aa-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  border: 1px solid rgba(128, 128, 128, .4);
-  border-radius: 5px;
+  border: 1px solid rgba(128, 128, 128, .35);
+  border-radius: 8px;
   background: Field;
   color: FieldText;
 }
 
-/*
- * Column headings. Share the row's grid so the labels sit over the columns
- * they name; without that they drift as soon as a command changes the widths.
- */
 #aa-cols {
   display: grid;
-  grid-template-columns: 24px 44px 1fr 1fr;
-  gap: 10px;
-  padding: 0 10px;
+  grid-template-columns: 26px 64px 1fr 1fr;
+  gap: 12px;
+  padding: 0 12px;
   font-size: 11px;
-  font-weight: 600;
-  opacity: .55;
+  font-weight: 700;
+  opacity: .6;
   text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .05em;
 }
 
 #aa-cols.no-score,
-.aa-row.no-score { grid-template-columns: 24px 1fr 1fr; }
+.aa-row.no-score { grid-template-columns: 26px 1fr 1fr; }
 
 .aa-row {
   display: grid;
-  grid-template-columns: 24px 44px 1fr 1fr;
+  grid-template-columns: 26px 64px 1fr 1fr;
   align-items: start;
-  gap: 10px;
-  padding: 7px 10px;
-  border-bottom: 1px solid rgba(128, 128, 128, .2);
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(128, 128, 128, .16);
+  transition: background .08s ease;
 }
 
 .aa-row:last-child { border-bottom: none; }
-.aa-row:hover { background: rgba(125, 145, 255, .10); }
+.aa-row:hover { background: rgba(125, 145, 255, .09); }
 
 /* Anything under the auto-attach threshold, flagged for a human decision. */
-.aa-row.review { background: rgba(230, 160, 30, .10); }
-.aa-row.review:hover { background: rgba(230, 160, 30, .18); }
+.aa-row.review { background: rgba(230, 160, 30, .09); }
+.aa-row.review:hover { background: rgba(230, 160, 30, .16); }
 
-/*
- * A close contest: whatever the score, a second candidate was nearly as good.
- * Marked with an edge rather than another background wash so it composes with
- * .review instead of fighting it - a row can be both, and usually is.
- */
-.aa-row.ambiguous { border-inline-start: 3px solid rgba(215, 90, 60, .75); }
+/* A close contest or DOI conflict. */
+.aa-row.ambiguous { border-inline-start: 3.5px solid rgba(215, 90, 60, .85); }
 
 .aa-warn {
-  font-size: 11px;
-  margin-top: 2px;
-  color: rgb(190, 70, 45);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(215, 90, 60, .12);
+  border: 1px solid rgba(215, 90, 60, .35);
+  color: rgb(185, 55, 35);
   overflow-wrap: anywhere;
 }
 
 @media (prefers-color-scheme: dark) {
-  .aa-warn { color: rgb(240, 145, 120); }
+  .aa-warn {
+    color: rgb(250, 155, 130);
+    background: rgba(215, 90, 60, .18);
+  }
 }
 
 .aa-check {
-  margin: 1px 0 0;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0 2px;
   accent-color: AccentColor;
+  cursor: pointer;
 }
 
-/*
- * Stands in for the checkbox on a row that reports rather than proposes. Same
- * footprint so the grid does not shift, but unmistakably not a control.
- */
+/* Stands in for the checkbox on a row that reports rather than proposes. */
 .aa-flag {
-  width: 13px;
-  height: 13px;
-  margin-top: 1px;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0 2px;
   border-radius: 50%;
-  background: rgba(215, 90, 60, .85);
+  background: rgba(215, 90, 60, .88);
   color: #fff;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: 13px;
+  line-height: 16px;
   text-align: center;
 }
 
-.aa-row.readonly { background: rgba(215, 90, 60, .07); }
-.aa-row.readonly:hover { background: rgba(215, 90, 60, .12); }
-.aa-row.readonly .aa-name { opacity: .9; }
+.aa-row.readonly { background: rgba(215, 90, 60, .06); }
+.aa-row.readonly:hover { background: rgba(215, 90, 60, .11); }
+.aa-row.readonly .aa-name { opacity: .92; }
+
+/* ----------------------------------------------------------- score badge -- */
 
 .aa-score {
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   font-variant-numeric: tabular-nums;
 }
 
-/* The margin sits under the score, quieter: it qualifies the number above it
-   rather than competing with it. */
+.aa-score-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  background: rgba(34, 160, 90, .15);
+  color: rgb(22, 125, 68);
+  border: 1px solid rgba(34, 160, 90, .35);
+}
+
+.aa-row.review .aa-score-pill {
+  background: rgba(225, 145, 25, .16);
+  color: rgb(165, 98, 10);
+  border-color: rgba(225, 145, 25, .42);
+}
+
+.aa-row.ambiguous .aa-score-pill,
+.aa-row.readonly .aa-score-pill {
+  background: rgba(215, 90, 60, .15);
+  color: rgb(185, 55, 35);
+  border-color: rgba(215, 90, 60, .4);
+}
+
+@media (prefers-color-scheme: dark) {
+  .aa-score-pill {
+    color: rgb(95, 215, 140);
+    background: rgba(34, 160, 90, .2);
+  }
+  .aa-row.review .aa-score-pill {
+    color: rgb(245, 185, 80);
+    background: rgba(225, 145, 25, .2);
+  }
+  .aa-row.ambiguous .aa-score-pill,
+  .aa-row.readonly .aa-score-pill {
+    color: rgb(250, 150, 125);
+    background: rgba(215, 90, 60, .2);
+  }
+}
+
+.aa-bar {
+  width: 48px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(128, 128, 128, .22);
+  overflow: hidden;
+}
+
+.aa-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: rgb(34, 160, 90);
+}
+
+.aa-row.review .aa-bar-fill { background: rgb(225, 145, 25); }
+.aa-row.ambiguous .aa-bar-fill,
+.aa-row.readonly .aa-bar-fill { background: rgb(215, 90, 60); }
+
 .aa-margin {
-  font-weight: normal;
+  font-weight: 500;
   font-size: 10px;
-  opacity: .55;
-  margin-top: 1px;
+  opacity: .6;
 }
 
 .aa-row.ambiguous .aa-margin {
   opacity: 1;
   color: rgb(190, 70, 45);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 @media (prefers-color-scheme: dark) {
   .aa-row.ambiguous .aa-margin { color: rgb(240, 145, 120); }
 }
 
-.aa-row.review .aa-score { opacity: .8; }
+/* ------------------------------------------------------------- row sides -- */
 
-.aa-main { min-width: 0; }
+.aa-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 
-.aa-name { overflow-wrap: anywhere; }
+.aa-name {
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 
 .aa-note {
-  opacity: .62;
-  font-size: 11px;
+  opacity: .72;
+  font-size: 11.5px;
+  line-height: 1.4;
   margin-top: 2px;
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.aa-note.clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.aa-more {
+  margin-top: 3px;
+  padding: 1px 6px;
+  font-size: 11px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, .12);
+  border: 1px solid rgba(128, 128, 128, .28);
+  opacity: .85;
+}
+
+.aa-empty {
+  padding: 28px 16px;
+  text-align: center;
+  opacity: .6;
+  font-size: 13px;
 }
 
 /* ------------------------------------------------------------------ foot -- */
@@ -269,11 +517,43 @@ button:disabled {
 #aa-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+#aa-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 #aa-count {
-  margin-inline-end: auto;
-  opacity: .7;
-  font-size: 12px;
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, .14);
+}
+
+#aa-shortcuts {
+  opacity: .58;
+  font-size: 11.5px;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 10.5px;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, .4);
+  background: ButtonFace;
+}
+
+#aa-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

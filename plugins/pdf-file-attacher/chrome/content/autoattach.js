@@ -160,6 +160,13 @@ Zotero.AutoAttach = {
 		menus.item.appendChild(sep);
 		this.addedElementIDs.push(sep.id);
 
+		if (menus.tools) {
+			const toolsSep = doc.createXULElement("menuseparator");
+			toolsSep.id = "autoattach-tools-separator";
+			menus.tools.appendChild(toolsSep);
+			this.addedElementIDs.push(toolsSep.id);
+		}
+
 		for (const cmd of this.commands()) {
 			const parent = menus[cmd.menu];
 			if (!parent) continue;
@@ -1194,8 +1201,8 @@ Zotero.AutoAttach = {
 		// available area pushes the button row off the bottom edge.
 		const screenH = window.screen?.availHeight || 900;
 		const screenW = window.screen?.availWidth || 1280;
-		const w = Math.max(720, Math.min(980, screenW - 120));
-		const h = Math.max(420, Math.min(680, screenH - 120));
+		const w = Math.max(760, Math.min(1040, screenW - 100));
+		const h = Math.max(480, Math.min(720, screenH - 100));
 
 		window.openDialog(
 			"chrome://autoattach/content/results.xhtml",

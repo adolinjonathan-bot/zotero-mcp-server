@@ -1,19 +1,72 @@
 <vbox xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
-      xmlns:html="http://www.w3.org/1999/xhtml">
+      xmlns:html="http://www.w3.org/1999/xhtml"
+      id="autoattach-prefpane">
+
+  <html:style>
+    #autoattach-prefpane groupbox {
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(128, 128, 128, 0.28);
+    }
+    #autoattach-prefpane html|h2 {
+      margin: 0 0 6px 0;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .aa-pref-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      background: rgba(47, 127, 191, 0.10);
+      border: 1px solid rgba(47, 127, 191, 0.32);
+    }
+    .aa-pref-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .aa-pref-title {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .aa-pref-sub {
+      opacity: 0.72;
+      font-size: 11.5px;
+    }
+  </html:style>
+
+  <html:div class="aa-pref-banner">
+    <html:div class="aa-pref-brand">
+      <html:img src="chrome://autoattach/content/icon.svg" width="26" height="26" alt=""/>
+      <html:div>
+        <html:div class="aa-pref-title">AutoAttach — PDF Matcher &amp; Metadata Verifier</html:div>
+        <html:div class="aa-pref-sub">Content-first PDF matching, abstract verification, DOI lookup &amp; retraction checks</html:div>
+      </html:div>
+    </html:div>
+    <hbox align="center">
+      <button label="Open Reports Folder" oncommand="AutoAttachPrefs.openReports()"/>
+      <button label="Reset Defaults" oncommand="AutoAttachPrefs.resetDefaults()"/>
+    </hbox>
+  </html:div>
 
   <groupbox>
     <label><html:h2>Source folder</html:h2></label>
-    <hbox align="center">
+    <hbox align="center" style="margin-bottom: 6px;">
       <html:input id="autoattach-source-folder" type="text" readonly="true"
-                  style="flex:1; margin-inline-end:6px;"
+                  placeholder="No default folder selected (will prompt on run)"
+                  style="flex:1; margin-inline-end:8px; padding:5px 8px; border-radius:5px; border:1px solid rgba(128,128,128,0.4);"
                   preference="extensions.zotero.autoattach.sourceFolder"/>
       <button label="Choose…" oncommand="AutoAttachPrefs.chooseFolder()"/>
     </hbox>
-    <checkbox label="Include sub-folders"
+    <checkbox label="Include sub-folders when scanning for PDFs"
               preference="extensions.zotero.autoattach.recurseSubfolders"/>
     <checkbox label="Ask which folder to use every time I run it"
               preference="extensions.zotero.autoattach.askForFolder"/>
-    <description style="opacity:.7;">
+    <description style="opacity:.7; margin-top:4px;">
       The folder above is only the starting point for that prompt. Untick to
       go straight to it without asking.
     </description>
@@ -21,7 +74,7 @@
 
   <groupbox>
     <label><html:h2>What to do with a matched file</html:h2></label>
-    <radiogroup preference="extensions.zotero.autoattach.attachMode">
+    <radiogroup preference="extensions.zotero.autoattach.attachMode" style="margin-bottom: 6px;">
       <radio value="stored"
              label="Store a copy in Zotero (syncs, survives moving the original)"/>
       <radio value="linked"
@@ -31,88 +84,86 @@
               preference="extensions.zotero.autoattach.renameAfterAttach"/>
     <checkbox label="Delete the original file after storing a copy"
               preference="extensions.zotero.autoattach.deleteOriginal"/>
-    <description style="opacity:.7;">
+    <description style="opacity:.7; margin-top:4px;">
       Deleting originals is irreversible. It applies only in "store a copy" mode.
     </description>
   </groupbox>
 
   <groupbox>
     <label><html:h2>Commands that use the internet</html:h2></label>
-    <description style="opacity:.7;">
-      These carry a globe icon and an "Online" label in the menu, and say what
-      they queried when they finish. Nothing else in this plugin sends anything
-      anywhere.
+    <description style="opacity:.7; margin-bottom:8px;">
+      Online commands carry a globe icon and an "Online" label in the menu, and
+      disclose which services they queried when they finish. Local commands never
+      make network requests.
     </description>
-    <hbox align="center">
-      <label value="Your email address (optional)"/>
-      <html:input type="email" style="flex:1;" placeholder="you@example.org"
+    <hbox align="center" style="margin-bottom:4px;">
+      <label value="Your email address (optional):" style="margin-inline-end:8px;"/>
+      <html:input type="email" style="flex:1; padding:5px 8px; border-radius:5px; border:1px solid rgba(128,128,128,0.4);"
+                  placeholder="you@example.org"
                   preference="extensions.zotero.autoattach.contactEmail"/>
     </hbox>
     <description style="opacity:.7;">
-      OpenAlex asks for an email so it can get in touch with heavy users, and
-      routes requests that supply one through a faster pool. It is sent as a
-      query parameter with each lookup. Leave it blank and the checks still
-      work.
+      OpenAlex and Crossref route requests that supply a contact email through a
+      faster polite pool. Leave it blank and the checks still work.
     </description>
   </groupbox>
 
   <groupbox>
-    <label><html:h2>Record keeping</html:h2></label>
-    <description style="opacity:.7;">
+    <label><html:h2>Record keeping &amp; audit trail</html:h2></label>
+    <description style="opacity:.7; margin-bottom:6px;">
       Every run that changes something is recorded, and can be reversed from
       Tools → AutoAttach: Undo a Run. The last 50 runs are kept.
     </description>
     <checkbox label="Write a CSV report of every run"
               preference="extensions.zotero.autoattach.writeRunReport"/>
-    <description style="opacity:.7;">
+    <description style="opacity:.7; margin-bottom:6px;">
       One file per run in the autoattach-reports folder, listing every decision
       — what was matched, what was offered and declined, what matched nothing,
-      and which items still have no PDF. Tools → Open Reports Folder.
+      and which items still have no PDF.
     </description>
-    <checkbox label="Also add a note to each item saying what was changed"
+    <checkbox label="Also add a provenance child note to each item saying what was changed"
               preference="extensions.zotero.autoattach.writeProvenanceNote"/>
     <description style="opacity:.7;">
-      Useful when someone else has to be able to audit the library. It is a
-      child note rather than a line in Extra, because unrecognised Extra lines
-      are handed to the citation processor and can surface in a bibliography.
+      Useful when someone else has to be able to audit the library. Written as a
+      child note rather than a line in Extra so it never leaks into citations.
     </description>
   </groupbox>
 
   <groupbox>
-    <label><html:h2>Matching</html:h2></label>
+    <label><html:h2>Matching thresholds</html:h2></label>
     <checkbox label="Skip items that already have a PDF"
               preference="extensions.zotero.autoattach.skipItemsWithPdf"/>
-    <hbox align="center">
-      <label value="Attach automatically at or above"/>
-      <html:input type="number" min="50" max="100" style="width:5em;"
+    <hbox align="center" style="margin-top:6px;">
+      <label value="Pre-tick automatically at or above" style="min-width: 240px;"/>
+      <html:input type="number" min="50" max="100" style="width:5.5em; padding:3px 6px; border-radius:4px; border:1px solid rgba(128,128,128,0.4);"
                   preference="extensions.zotero.autoattach.autoThreshold"/>
       <label value="% confidence"/>
     </hbox>
-    <hbox align="center">
-      <label value="Offer for review at or above"/>
-      <html:input type="number" min="30" max="99" style="width:5em;"
+    <hbox align="center" style="margin-top:6px;">
+      <label value="Offer for review at or above" style="min-width: 240px;"/>
+      <html:input type="number" min="30" max="99" style="width:5.5em; padding:3px 6px; border-radius:4px; border:1px solid rgba(128,128,128,0.4);"
                   preference="extensions.zotero.autoattach.reviewThreshold"/>
       <label value="% confidence"/>
     </hbox>
-    <hbox align="center">
-      <label value="Never tick automatically unless the runner-up is at least"/>
-      <html:input type="number" min="0" max="30" style="width:5em;"
+    <hbox align="center" style="margin-top:6px;">
+      <label value="Minimum lead over runner-up" style="min-width: 240px;"/>
+      <html:input type="number" min="0" max="30" style="width:5.5em; padding:3px 6px; border-radius:4px; border:1px solid rgba(128,128,128,0.4);"
                   preference="extensions.zotero.autoattach.minMargin"/>
-      <label value="% behind"/>
+      <label value="% margin"/>
     </hbox>
-    <description style="opacity:.7;">
-      A 86% match whose next-best is 85% is a coin flip; a 86% whose next-best
-      is 30% is not. Close contests are always shown for review, however high
-      the score. Set to 0 to go back to judging on score alone.
+    <description style="opacity:.7; margin-top:4px; margin-bottom:6px;">
+      An 86% match whose next-best is 85% is a coin flip; an 86% whose next-best
+      is 30% is not. Close title contests and primary-DOI conflicts are always
+      left unticked for human review.
     </description>
     <hbox align="center">
-      <label value="Pages of each PDF to read"/>
-      <html:input type="number" min="1" max="10" style="width:5em;"
+      <label value="Pages of each PDF to read" style="min-width: 240px;"/>
+      <html:input type="number" min="1" max="10" style="width:5.5em; padding:3px 6px; border-radius:4px; border:1px solid rgba(128,128,128,0.4);"
                   preference="extensions.zotero.autoattach.maxPages"/>
     </hbox>
-    <description style="opacity:.7;">
-      Reading more pages is slower but helps with title pages that push the DOI
-      onto page 2 or 3.
+    <description style="opacity:.7; margin-top:4px;">
+      Reading more pages is slower on uncached runs but helps with cover sheets
+      that push the title and DOI onto page 2 or 3.
     </description>
   </groupbox>
 </vbox>

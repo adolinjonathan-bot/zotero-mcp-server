@@ -22,4 +22,36 @@ var AutoAttachPrefs = {
 		const input = document.getElementById("autoattach-source-folder");
 		if (input) input.value = dir;
 	},
+
+	async openReports() {
+		const Z = this.zotero();
+		const win = Services.wm.getMostRecentWindow("navigator:browser") || window;
+		if (Z.AutoAttach && Z.AutoAttach.Report) {
+			await Z.AutoAttach.Report.openFolder(win);
+		}
+	},
+
+	resetDefaults() {
+		const Z = this.zotero();
+		const defaults = {
+			sourceFolder: "",
+			askForFolder: true,
+			attachMode: "stored",
+			renameAfterAttach: true,
+			skipItemsWithPdf: true,
+			recurseSubfolders: false,
+			deleteOriginal: false,
+			autoThreshold: 82,
+			reviewThreshold: 55,
+			minMargin: 5,
+			writeProvenanceNote: false,
+			writeRunReport: true,
+			maxPages: 3,
+		};
+		for (const [k, v] of Object.entries(defaults)) {
+			Z.Prefs.set("extensions.zotero.autoattach." + k, v, true);
+		}
+		const input = document.getElementById("autoattach-source-folder");
+		if (input) input.value = "";
+	},
 };

@@ -212,10 +212,9 @@ Zotero.AutoAttach.Authority = {
 					kind: "authority-title",
 					readOnly: true,
 					score: sim,
-					label: "Title does not match the record for this DOI",
-					detail: `${Math.round(sim * 100)}% similar to what `
-						+ `${auth.source} has registered — the DOI is probably wrong\n`
-						+ auth.title,
+					field: "title",
+					label: `Title does not match DOI record (${auth.source})`,
+					detail: `Only ${Math.round(sim * 100)}% title overlap with ${auth.source} — DOI likely belongs to another paper:\n${auth.title}`,
 					authorityTitle: auth.title,
 				});
 				// A DOI this suspect makes any abstract comparison meaningless.
@@ -231,8 +230,8 @@ Zotero.AutoAttach.Authority = {
 				found.push({
 					kind: "authority-none",
 					readOnly: true,
-					label: "No abstract here and none on record",
-					detail: `${auth.source} has no abstract for this DOI either`,
+					label: `No abstract in Zotero or ${auth.source}`,
+					detail: `${auth.source} has no abstract on record for this DOI.`,
 				});
 			}
 			return found;
@@ -242,8 +241,8 @@ Zotero.AutoAttach.Authority = {
 			found.push({
 				kind: "authority-missing",
 				score: 1,
-				label: `No abstract — ${auth.source} has one`,
-				detail: `${theirs.length} characters, as deposited by the publisher`,
+				label: `Missing abstract — found in ${auth.source}`,
+				detail: `Full publisher abstract (${theirs.length} chars) from ${auth.source}.\n` + theirs,
 				value: theirs,
 				field: "abstractNote",
 				authorityAbstract: theirs,
@@ -260,9 +259,8 @@ Zotero.AutoAttach.Authority = {
 				found.push({
 					kind: "authority-dirty",
 					score: sim,
-					label: "Abstract matches the publisher's, but carries "
-						+ damaged.why.join(", "),
-					detail: "cleaned in place; the wording is unchanged",
+					label: "Abstract carries " + damaged.why.join(", "),
+					detail: `Matches ${auth.source} wording; strips markup/prefixes in place.`,
 					value: mine,
 					field: "abstractNote",
 				});
@@ -273,11 +271,9 @@ Zotero.AutoAttach.Authority = {
 		if (this.isPrefix(mine, theirs)) {
 			found.push({
 				kind: "authority-truncated",
-				score: sim,
-				label: `Abstract is cut short — ${auth.source} has the rest`,
-				detail: `what you have is the opening of the deposited abstract, `
-					+ `${mine.length} characters against ${theirs.length}; `
-					+ "replacing it cannot lose anything",
+				score: 1,
+				label: `Abstract truncated — full text in ${auth.source}`,
+				detail: `Current text (${mine.length} chars) is the opening of the ${auth.source} abstract (${theirs.length} chars).\n` + theirs,
 				value: theirs,
 				field: "abstractNote",
 				authorityAbstract: theirs,
@@ -290,10 +286,8 @@ Zotero.AutoAttach.Authority = {
 				kind: "authority-conflict",
 				readOnly: true,
 				score: sim,
-				label: "Abstract bears no relation to the one on record",
-				detail: `only ${Math.round(sim * 100)}% shared wording with `
-					+ `${auth.source} — either this abstract or this DOI belongs `
-					+ "to another paper\n" + theirs.slice(0, 300),
+				label: `Abstract conflicts with ${auth.source} record`,
+				detail: `Only ${Math.round(sim * 100)}% wording overlap with ${auth.source} — check whether the abstract or DOI belongs to another paper:\n` + theirs,
 				authorityAbstract: theirs,
 			});
 			return found;
@@ -310,9 +304,8 @@ Zotero.AutoAttach.Authority = {
 			kind: "authority-divergent",
 			score: sim,
 			needsLook: true,
-			label: `Differs from the ${auth.source} version`,
-			detail: `${Math.round(sim * 100)}% shared wording, and not simply the `
-				+ `opening of it — read both before replacing\n` + theirs.slice(0, 300),
+			label: `Wording differs from ${auth.source} (${Math.round(sim * 100)}% overlap)`,
+			detail: `Shares ${Math.round(sim * 100)}% wording with ${auth.source} (not a simple truncation) — click Inspect to compare both versions:\n` + theirs,
 			value: theirs,
 			field: "abstractNote",
 			authorityAbstract: theirs,
@@ -342,9 +335,8 @@ Zotero.AutoAttach.Authority = {
 			if (!doi || !this.usable(doi)) {
 				findings.push(Object.assign(base, {
 					kind: "no-doi", readOnly: true,
-					label: "No usable DOI — could not be checked",
-					detail: "the publisher's copy is looked up by DOI; run Find "
-						+ "Missing DOIs first",
+					label: "No DOI in Zotero — skipped",
+					detail: "Run 'Find Missing DOIs' first, then re-run this check.",
 				}));
 				continue;
 			}
@@ -397,9 +389,8 @@ Zotero.AutoAttach.Authority = {
 				if (!auth) {
 					findings.push(Object.assign({}, t, {
 						kind: "not-on-record", readOnly: true,
-						label: "Not found at any source",
-						detail: t.doi + " returned no record from OpenAlex, "
-							+ "Europe PMC or Crossref",
+						label: "DOI not found in OpenAlex, Europe PMC, or Crossref",
+						detail: `No record returned for ${t.doi}.`,
 					}));
 					continue;
 				}
@@ -427,7 +418,9 @@ Zotero.AutoAttach.Authority = {
 		}
 
 		const actionable = findings.filter(f => !f.readOnly).length;
-		const flagged = findings.length - actionable;
+		const noDoiCount = findings.filter(f => f.kind === "no-doi").length;
+		const realConflicts = findings.filter(f =>
+			f.kind === "authority-title" || f.kind === "authority-conflict").length;
 		const unticked = findings.filter(f => f.needsLook).length;
 
 		if (!findings.length) {
@@ -440,21 +433,33 @@ Zotero.AutoAttach.Authority = {
 		}
 
 		const rank = {
-			"authority-title": 0, "authority-conflict": 1, "authority-divergent": 2,
-			"not-on-record": 3, "no-doi": 4, "authority-truncated": 5,
-			"authority-missing": 6, "authority-dirty": 7, "authority-none": 8,
+			"authority-missing": 0,
+			"authority-truncated": 1,
+			"authority-dirty": 2,
+			"authority-divergent": 3,
+			"authority-title": 4,
+			"authority-conflict": 5,
+			"not-on-record": 6,
+			"authority-none": 7,
+			"no-doi": 8,
 		};
 		findings.sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
 
 		const notes = [];
-		if (unticked) {
-			notes.push(`${unticked} abstract${unticked === 1 ? "" : "s"} differ in wording from the publisher's copy and ${unticked === 1 ? "is" : "are"} left unticked — click Inspect to compare both versions`);
+		if (actionable) {
+			notes.push(`${actionable} abstract${actionable === 1 ? "" : "s"} can be filled or completed from publisher records`);
 		}
-		if (flagged) {
-			notes.push(`${flagged} issue${flagged === 1 ? " is" : "s are"} reported for manual review`);
+		if (unticked) {
+			notes.push(`${unticked} abstract${unticked === 1 ? "" : "s"} differ in wording from the publisher's copy and ${unticked === 1 ? "is" : "are"} left unticked — click Inspect to compare`);
+		}
+		if (realConflicts) {
+			notes.push(`⚠ ${realConflicts} conflict${realConflicts === 1 ? "" : "s"} with the publisher record — inspect manually`);
 		}
 		if (sound) {
 			notes.push(`${sound} item${sound === 1 ? "" : "s"} already matched the publisher record`);
+		}
+		if (noDoiCount) {
+			notes.push(`${noDoiCount} item${noDoiCount === 1 ? "" : "s"} had no DOI — run Find Missing DOIs first to check them`);
 		}
 
 		const accepted = await AA.present(window, {
@@ -462,10 +467,10 @@ Zotero.AutoAttach.Authority = {
 				title: "AutoAttach — abstracts against the publishers",
 				verb: "Apply",
 				autoLabel: "Safe fixes only",
-				summary: `Checked ${checked} of ${targets.length} item`
-					+ `${targets.length === 1 ? "" : "s"} — `
-					+ `${findings.length} finding${findings.length === 1 ? "" : "s"}`
-					+ (actionable ? ` (${actionable} fixable)` : ""),
+				summary: `Checked ${targets.length} item${targets.length === 1 ? "" : "s"} with DOIs — `
+					+ `${actionable} fixable`
+					+ (sound ? `, ${sound} already match` : "")
+					+ (noDoiCount ? ` (${noDoiCount} had no DOI)` : ""),
 				notes,
 				columns: { left: "Item", right: "Against the record" },
 				legend: "reported, not changed",
@@ -490,9 +495,10 @@ Zotero.AutoAttach.Authority = {
 					itemTitle: f.itemTitle,
 					itemAuthor: f.itemAuthor,
 					itemDOI: f.doi || "",
+					authorityTitle: f.authorityTitle || "",
 					fieldName: f.field || "abstractNote",
-					currentValue: f.abstract || "",
-					proposedValue: f.value || "",
+					currentValue: f.field === "title" ? (f.itemTitle || "") : (f.abstract || ""),
+					proposedValue: f.value || f.authorityAbstract || f.authorityTitle || "",
 				},
 			})),
 		});

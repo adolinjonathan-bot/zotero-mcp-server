@@ -104,17 +104,21 @@ var AutoAttachResults = {
 
 		const openInspBtn = document.getElementById("aa-open-inspector");
 		if (openInspBtn) {
-			const flaggedTotal = reviewCount + readOnlyCount;
-			openInspBtn.textContent = flaggedTotal > 0
-				? `Further Review (${flaggedTotal} flagged) ▸`
-				: "Further Review ▸";
+			openInspBtn.textContent = this.inspectorButtonLabel();
 			openInspBtn.addEventListener("click", () => {
 				if (this.inspectorOpen) {
 					this.closeInspector();
 				}
 				else {
+					const firstReview = rows.findIndex(r => !r.auto && !r.readOnly);
+					const firstSubstantive = rows.findIndex(r =>
+						(!r.auto || r.ambiguous || r.readOnly)
+						&& r.detail && (r.detail.proposedValue || r.score !== null));
 					const firstFlagged = rows.findIndex(r => !r.auto || r.ambiguous || r.readOnly);
-					this.openInspector(firstFlagged >= 0 ? firstFlagged : 0);
+					const target = firstReview >= 0 ? firstReview
+						: firstSubstantive >= 0 ? firstSubstantive
+						: firstFlagged >= 0 ? firstFlagged : 0;
+					this.openInspector(target);
 				}
 			});
 		}
@@ -144,6 +148,8 @@ var AutoAttachResults = {
 		if (spec.showScore === false) {
 			document.getElementById("aa-cols").classList.add("no-score");
 			document.getElementById("aa-scroll").classList.add("no-score");
+			const scoreCol = document.getElementById("aa-col-score");
+			if (scoreCol) scoreCol.hidden = true;
 		}
 
 		const legend = document.getElementById("aa-legend");
@@ -375,6 +381,16 @@ var AutoAttachResults = {
 
 	// ------------------------------------------ Further Review Inspector ---
 
+	inspectorButtonLabel() {
+		const reviewCount = this.rows.filter(r => !r.auto && !r.readOnly).length;
+		const substantiveFlagged = this.rows.filter(r =>
+			(!r.auto || r.ambiguous || r.readOnly)
+			&& r.detail && (r.detail.proposedValue || r.score !== null)).length;
+		if (reviewCount > 0) return `Further Review (${reviewCount} to review) ▸`;
+		if (substantiveFlagged > 0) return `Further Review (${substantiveFlagged} flagged) ▸`;
+		return "Further Review ▸";
+	},
+
 	openInspector(index) {
 		if (!this.rows.length) return;
 		this.inspectedIndex = Math.max(0, Math.min(this.rows.length - 1, index));
@@ -391,12 +407,7 @@ var AutoAttachResults = {
 		document.getElementById("aa-inspector").hidden = true;
 		document.getElementById("aa-list-view").hidden = false;
 		const btn = document.getElementById("aa-open-inspector");
-		if (btn) {
-			const flaggedTotal = this.rows.filter(r => !r.auto || r.ambiguous || r.readOnly).length;
-			btn.textContent = flaggedTotal > 0
-				? `Further Review (${flaggedTotal} flagged) ▸`
-				: "Further Review ▸";
-		}
+		if (btn) btn.textContent = this.inspectorButtonLabel();
 	},
 
 	stepInspector(delta) {
@@ -545,14 +556,25 @@ var AutoAttachResults = {
 		if (d.itemKey) {
 			this.addKV(rightKV, "Zotero Key", d.itemKey);
 		}
-		if (row.right && row.right.note && !d.proposedValue) {
-			this.addKV(rightKV, "Summary", row.right.note);
+		if (d.candidateTitle) {
+			this.addKV(rightKV, "Matched Title", d.candidateTitle);
+		}
+		if (d.candidateContainer) {
+			this.addKV(rightKV, "Journal / Venue", d.candidateContainer);
+		}
+		if (d.authorityTitle && d.authorityTitle !== d.itemTitle) {
+			this.addKV(rightKV, "Publisher Title", d.authorityTitle);
+		}
+		if (row.right && row.right.note) {
+			const firstLine = String(row.right.note).split("\n")[0];
+			this.addKV(rightKV, d.proposedValue ? "Verification" : "Summary",
+				d.proposedValue ? firstLine : row.right.note);
 		}
 		right.appendChild(rightKV);
 
 		if (d.proposedValue) {
 			right.appendChild(this.el("div", "aa-insp-heading",
-				`Proposed ${fieldLabel}`));
+				row.readOnly ? `Publisher ${fieldLabel} on Record` : `Proposed ${fieldLabel}`));
 			const isShort = String(d.proposedValue).length < 120 && !String(d.proposedValue).includes("\n");
 			right.appendChild(this.el("div", "aa-insp-text" + (isShort ? " compact" : ""), d.proposedValue));
 		}

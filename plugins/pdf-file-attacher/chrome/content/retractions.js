@@ -120,15 +120,15 @@ Zotero.AutoAttach.Retractions = {
 			if (!doi) {
 				findings.push(Object.assign(base, {
 					kind: "no-doi", readOnly: true,
-					label: "No DOI — could not be checked",
-					detail: "retraction status is looked up by DOI",
+					label: "No DOI in Zotero — skipped",
+					detail: "Run 'Find Missing DOIs' first, then re-run this check.",
 				}));
 			}
 			else if (!this.usable(doi)) {
 				findings.push(Object.assign(base, {
 					kind: "unusable-doi", readOnly: true,
-					label: "DOI cannot be looked up",
-					detail: doi + " — contains a character the query cannot carry",
+					label: "Malformed DOI — cannot query",
+					detail: doi + " — contains characters not allowed in batch queries.",
 				}));
 			}
 			else {
@@ -175,8 +175,8 @@ Zotero.AutoAttach.Retractions = {
 			if (!work) {
 				findings.push(Object.assign({}, r, {
 					kind: "not-found", readOnly: true, item: undefined,
-					label: "Not in OpenAlex — status unknown",
-					detail: r.doi + " returned no record; check this one by hand",
+					label: "DOI not found in OpenAlex",
+					detail: `No OpenAlex record for ${r.doi} — verify retraction status manually.`,
 				}));
 			}
 			else if (work.is_retracted) {
@@ -186,11 +186,11 @@ Zotero.AutoAttach.Retractions = {
 					readOnly: already,
 					item: undefined,
 					label: already
-						? "RETRACTED — already tagged"
-						: "RETRACTED",
+						? "RETRACTED (already tagged)"
+						: "RETRACTED — flagged by OpenAlex",
 					detail: already
-						? "no change needed"
-						: `tag this item “${this.TAG}” so it is visible in your library`,
+						? "Item already carries the 'Retracted' tag."
+						: `Will add the '${this.TAG}' tag in Zotero (item is not deleted).`,
 					action: already ? null : "tag",
 				}));
 			}
@@ -219,25 +219,29 @@ Zotero.AutoAttach.Retractions = {
 		findings.sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
 
 		const notes = [];
+		if (retracted) {
+			notes.push(`⚠ ${retracted} retracted paper${retracted === 1 ? " was" : "s were"} detected in OpenAlex`);
+		}
 		if (clean) {
 			notes.push(`${clean} item${clean === 1 ? " is" : "s are"} clean (not retracted)`);
 		}
 		if (unknown) {
-			notes.push(`${unknown} item${unknown === 1 ? "" : "s"} had no DOI or could not be verified in OpenAlex`);
+			notes.push(`${unknown} item${unknown === 1 ? "" : "s"} had no DOI or could not be verified — run Find Missing DOIs first`);
 		}
-		notes.push("Accepted rows are tagged RETRACTED in Zotero; items are never deleted");
+		notes.push("Accepted rows are tagged 'Retracted' in Zotero; items are never deleted");
 
 		const accepted = await AA.present(window, {
 			spec: {
 				title: "AutoAttach — retractions",
 				verb: "Tag",
 				autoLabel: "Retractions only",
-				summary: `Checked ${withDOI.length} DOI`
-					+ `${withDOI.length === 1 ? "" : "s"} — `
+				summary: `Checked ${withDOI.length} item`
+					+ `${withDOI.length === 1 ? "" : "s"} with DOIs — `
 					+ (retracted
 						? `${retracted} RETRACTED`
-						: "none retracted")
-					+ (unknown ? `, ${unknown} unverifiable` : ""),
+						: "0 retracted")
+					+ (clean ? `, ${clean} clean` : "")
+					+ (unknown ? ` (${unknown} without DOI / unverified)` : ""),
 				notes,
 				columns: { left: "Item", right: "Status" },
 				legend: "could not be checked",

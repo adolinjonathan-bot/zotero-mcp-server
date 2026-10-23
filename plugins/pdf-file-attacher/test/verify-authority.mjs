@@ -105,6 +105,8 @@ check("an abstract that is the opening of the deposited one is a truncation",
 	trunc.map(f => f.kind), ["authority-truncated"]);
 check("and is offered pre-ticked, because replacing it cannot lose anything",
 	[trunc[0].needsLook, trunc[0].readOnly], [undefined, undefined]);
+check("and carries a 1.00 confidence score rather than raw length ratio",
+	trunc[0].score, 1);
 check("and proposes the full deposited text",
 	trunc[0].value.startsWith("Background: The use of modern contraceptives"), true);
 

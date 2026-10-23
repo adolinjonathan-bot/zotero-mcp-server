@@ -403,9 +403,8 @@ Zotero.AutoAttach.DOIs = {
 						detail: (failed.length
 							? failed.join(" and ") + " did not answer; "
 								+ (asked === 1 ? "the other source" : "the others")
-								+ " found nothing close enough"
-							: "nothing in Crossref or OpenAlex matched this title "
-								+ "closely enough to be worth offering"),
+								+ " found no matching record"
+							: "No matching record in Crossref or OpenAlex (preprints and reports often have no registered DOI)."),
 					}));
 				}
 				else {
@@ -420,6 +419,7 @@ Zotero.AutoAttach.DOIs = {
 						value: hit.cand.doi,
 						field: "DOI",
 						candidateTitle: hit.cand.title,
+						candidateContainer: hit.cand.container || "",
 					}));
 				}
 				if (n < targets.length - 1) await this.pause(this.PAUSE_MS);
@@ -509,6 +509,7 @@ Zotero.AutoAttach.DOIs = {
 					currentValue: "(none)",
 					proposedValue: f.value || "",
 					candidateTitle: f.candidateTitle || "",
+					candidateContainer: f.candidateContainer || "",
 				},
 			})),
 		});

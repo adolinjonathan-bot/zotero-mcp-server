@@ -324,12 +324,8 @@ Zotero.AutoAttach.DOIs = {
 
 	async run(window) {
 		const AA = this.AA;
-		const items = window.ZoteroPane.getSelectedItems()
-			.filter(i => i.isRegularItem());
-		if (!items.length) {
-			Services.prompt.alert(window, "AutoAttach", "Select some items first.");
-			return;
-		}
+		const items = AA.resolveTargetItems(window);
+		if (!items.length) return;
 
 		const targets = [];
 		const findings = [];

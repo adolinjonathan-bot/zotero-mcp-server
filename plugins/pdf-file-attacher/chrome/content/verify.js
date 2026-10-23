@@ -499,13 +499,8 @@ Zotero.AutoAttach.Verify = {
 
 	async run(window) {
 		const AA = this.AA;
-		const items = window.ZoteroPane.getSelectedItems()
-			.filter(i => i.isRegularItem());
-		if (!items.length) {
-			Services.prompt.alert(window, "AutoAttach",
-				"Select some items first.");
-			return;
-		}
+		const items = AA.resolveTargetItems(window);
+		if (!items.length) return;
 
 		const pw = new Zotero.ProgressWindow({ closeOnClick: false });
 		pw.changeHeadline("AutoAttach: checking " + items.length + " items");

@@ -891,12 +891,52 @@ Zotero.AutoAttach = {
 
 	// ---------------------------------------------------------------- runs ---
 
-	async runForSelection(window) {
-		const items = window.ZoteroPane.getSelectedItems();
-		if (!items.length) {
+	resolveTargetItems(window) {
+		const pane = window.ZoteroPane;
+		const selected = pane.getSelectedItems().filter(i => i.isRegularItem());
+		if (!selected.length) {
 			Services.prompt.alert(window, "AutoAttach", "Select some items first.");
-			return;
+			return [];
 		}
+		if (selected.length === 1) {
+			let viewItems = [];
+			try {
+				const collection = pane.getSelectedCollection();
+				if (collection) {
+					viewItems = collection.getChildItems().filter(i => i.isRegularItem());
+				}
+				else if (typeof pane.getSortedItems === "function") {
+					viewItems = pane.getSortedItems().filter(i => i.isRegularItem());
+				}
+			}
+			catch (e) { /* fallback to selected */ }
+
+			if (viewItems.length > 1) {
+				const ps = Services.prompt;
+				const flags = ps.BUTTON_POS_0 * ps.BUTTON_TITLE_IS_STRING
+					+ ps.BUTTON_POS_1 * ps.BUTTON_TITLE_CANCEL
+					+ ps.BUTTON_POS_2 * ps.BUTTON_TITLE_IS_STRING;
+				const rv = ps.confirmEx(
+					window,
+					"AutoAttach",
+					`Only 1 item is highlighted, but there are ${viewItems.length} items in this view.\n\nRun on all ${viewItems.length} items, or only the 1 highlighted item?`,
+					flags,
+					`All ${viewItems.length} items`,
+					null,
+					"Only 1 item",
+					null,
+					{}
+				);
+				if (rv === 1) return [];
+				if (rv === 0) return viewItems;
+			}
+		}
+		return selected;
+	},
+
+	async runForSelection(window) {
+		const items = this.resolveTargetItems(window);
+		if (!items.length) return;
 		return this.run(window, items);
 	},
 
@@ -1263,6 +1303,9 @@ Zotero.AutoAttach = {
 
 		const auto = plan.filter(r => r.auto).length;
 		const notes = [];
+		if (counts.considered === 1 && sigs.length > 1) {
+			notes.push("Only 1 item was selected — press Ctrl+A before right-clicking (or use Tools → AutoAttach…) to match all items in your collection");
+		}
 		if (counts.skipped) {
 			notes.push(`${counts.skipped} of ${counts.considered} selected `
 				+ `item${counts.considered === 1 ? "" : "s"} already had a PDF and `

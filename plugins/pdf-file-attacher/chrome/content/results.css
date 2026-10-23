@@ -11,6 +11,10 @@ html, body {
   margin: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   display: flex;
   flex-direction: column;

@@ -98,12 +98,8 @@ Zotero.AutoAttach.Retractions = {
 
 	async run(window) {
 		const AA = this.AA;
-		const items = window.ZoteroPane.getSelectedItems()
-			.filter(i => i.isRegularItem());
-		if (!items.length) {
-			Services.prompt.alert(window, "AutoAttach", "Select some items first.");
-			return;
-		}
+		const items = AA.resolveTargetItems(window);
+		if (!items.length) return;
 
 		// Every item is accounted for, whether or not it can be checked. A
 		// screening pass that quietly ignores the items without a DOI is worse

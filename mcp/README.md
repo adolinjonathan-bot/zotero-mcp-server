@@ -5,7 +5,7 @@ Claude Code, Cursor, Zed, Continue, VS Code, LM Studio, local models).
 
 | Package | Status | Description |
 | --- | --- | --- |
-| [`zotero-mcp-server`](zotero-mcp-server/) | released (v1.0.0) | 12 tools for reading and writing a Zotero library via the Zotero Web API, plus a standalone read-only CLI |
+| [`zotero-mcp-server`](zotero-mcp-server/) | released (**v1.3.0**) | 25 tools + 4 prompts for reading and writing a Zotero library via the Zotero Web API, plus a standalone read-only CLI |
 
 These are npm workspaces. From the repository root:
 
@@ -21,15 +21,15 @@ Bump `version` in the server's `package.json`, commit, then push a tag prefixed
 with the package name:
 
 ```bash
-git tag zotero-mcp-server-v1.1.0 && git push origin zotero-mcp-server-v1.1.0
+git tag zotero-mcp-server-v1.3.0 && git push origin zotero-mcp-server-v1.3.0
 ```
 
 `.github/workflows/mcp-zotero-mcp-server-release.yml` refuses the tag if it
 disagrees with `package.json`, installs, builds, runs `verify`, then publishes a
-release titled *Zotero MCP Server 1.1.0* with an installable tarball attached:
+release titled *Zotero MCP Server 1.3.0* with an installable tarball attached:
 
 ```bash
-npm i -g zotero-mcp-server-1.1.0.tgz    # puts the server and zotero-cli on PATH
+npm i -g zotero-mcp-server-1.3.0.tgz    # puts the server and zotero-cli on PATH
 ```
 
 ### Why tags are prefixed

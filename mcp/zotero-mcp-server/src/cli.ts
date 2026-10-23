@@ -15,7 +15,7 @@
  * Credentials come from the environment:
  *   ZOTERO_API_KEY, ZOTERO_LIBRARY_ID, ZOTERO_LIBRARY_TYPE (user|group, default user)
  */
-import { zoteroRequest, ZoteroApiError } from "./services/zoteroClient.js";
+import { zoteroRequest, zoteroSchemaRequest, ZoteroApiError } from "./services/zoteroClient.js";
 import { itemsToMarkdown, itemToMarkdown, collectionsToMarkdown } from "./services/format.js";
 import { ZoteroItem, ZoteroCollection } from "./types.js";
 
@@ -27,7 +27,12 @@ Usage:
   zotero-cli search [QUERY] [--type TYPE] [--tag TAG] [--collection KEY] [--limit N] [--start N]
   zotero-cli item KEY
   zotero-cli children KEY
+  zotero-cli fulltext KEY [--max N] [--start N]
+  zotero-cli export --format FORMAT [--collection KEY] [--tag TAG] [--type TYPE] [--limit N] [--start N]
+  zotero-cli cite [KEY...] [--collection KEY] [--style STYLE] [--locale LOCALE] [--limit N]
   zotero-cli tags [--filter TEXT] [--limit N]
+  zotero-cli trash [--limit N] [--start N]
+  zotero-cli schema [ITEM_TYPE]
 
 Options:
   --json      Print raw JSON instead of formatted text
@@ -119,6 +124,101 @@ try {
       });
       const tags = (data || []).map((t) => t.tag);
       out(tags.length ? tags.join("\n") : "No tags found.", tags);
+      break;
+    }
+    case "fulltext": {
+      if (!positional[0]) throw new Error("an item or attachment KEY is required");
+      let key = positional[0];
+      type FullTextPayload = { content?: string; indexedPages?: number; totalPages?: number };
+      let ft: FullTextPayload | undefined;
+      try {
+        ({ data: ft } = await zoteroRequest<FullTextPayload>(`items/${key}/fulltext`));
+      } catch (err) {
+        if (!(err instanceof ZoteroApiError) || err.status !== 404) throw err;
+        const { data: children } = await zoteroRequest<ZoteroItem[]>(`items/${key}/children`);
+        const atts = (children || []).filter((c) => c.data.itemType === "attachment");
+        const pdf = atts.find((c) => (c.data as { contentType?: string }).contentType === "application/pdf") || atts[0];
+        if (!pdf) throw new Error(`Item ${key} has no attachments.`);
+        key = pdf.key;
+        ({ data: ft } = await zoteroRequest<FullTextPayload>(`items/${key}/fulltext`));
+      }
+      const text = ft?.content || "";
+      const start = num(flags.start, 0);
+      const max = num(flags.max, 25000);
+      const slice = text.slice(start, start + max);
+      out(slice || "(empty full-text index)", { key, ...ft, slice });
+      break;
+    }
+    case "export": {
+      const format = (flags.format as string) || "ris";
+      const path = flags.collection ? `collections/${flags.collection}/items/top` : "items/top";
+      const { data } = await zoteroRequest<string>(path, {
+        query: {
+          format,
+          itemType: flags.type as string | undefined,
+          tag: flags.tag as string | undefined,
+          limit: num(flags.limit, 100),
+          start: num(flags.start, 0),
+        },
+      });
+      const body = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+      out(body, data);
+      break;
+    }
+    case "cite": {
+      if (!positional.length && !flags.collection) {
+        throw new Error("provide one or more item KEYs or --collection KEY");
+      }
+      const style = (flags.style as string) || "apa";
+      const locale = (flags.locale as string) || "en-US";
+      const path = flags.collection ? `collections/${flags.collection}/items/top` : "items/top";
+      const { data } = await zoteroRequest<(ZoteroItem & { bib?: string; citation?: string })[]>(path, {
+        query: {
+          include: "bib,citation,data",
+          style,
+          locale,
+          ...(positional.length ? { itemKey: positional.join(",") } : {}),
+          limit: num(flags.limit, 100),
+        },
+      });
+      const items = data || [];
+      const clean = (s?: string) => (s || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      const formatted = items
+        .map((it) => `${clean(it.bib)}\n  in-text: ${clean(it.citation)}  [${it.key}]`)
+        .join("\n\n");
+      out(formatted || "No matching items to cite.", items);
+      break;
+    }
+    case "trash": {
+      const { data, totalResults } = await zoteroRequest<ZoteroItem[]>("items/trash", {
+        query: { limit: num(flags.limit, 50), start: num(flags.start, 0) },
+      });
+      const items = (data || []).filter((i) => !i.data.parentItem);
+      out(
+        items.length
+          ? `${totalResults ?? items.length} entr(ies) in trash, ${items.length} top-level:\n\n${itemsToMarkdown(items)}`
+          : "The trash is empty.",
+        items
+      );
+      break;
+    }
+    case "schema": {
+      const itemType = positional[0];
+      if (!itemType) {
+        const types = await zoteroSchemaRequest<{ itemType: string; localized: string }[]>("itemTypes");
+        out(types.map((t) => `${t.itemType} (${t.localized})`).join("\n"), types);
+      } else {
+        const [fields, creators] = await Promise.all([
+          zoteroSchemaRequest<{ field: string; localized: string }[]>("itemTypeFields", { itemType }),
+          zoteroSchemaRequest<{ creatorType: string; localized: string }[]>("itemTypeCreatorTypes", { itemType }),
+        ]);
+        const formatted = [
+          `Item type: ${itemType}`,
+          `Fields (${fields.length}): ${fields.map((f) => f.field).join(", ")}`,
+          `Creator types (${creators.length}): ${creators.map((c) => c.creatorType).join(", ")}`,
+        ].join("\n");
+        out(formatted, { itemType, fields, creators });
+      }
       break;
     }
     default:

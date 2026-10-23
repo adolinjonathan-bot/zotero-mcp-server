@@ -12,7 +12,7 @@ Requires **Node.js 18 or newer** (uses the built-in `fetch`).
 > **Writes are live.** This server can create, edit and delete items in a real Zotero
 > library, and Zotero syncs, so changes reach every device signed into the account.
 > Deletions go to the Zotero trash by default and are recoverable, but if you only
-> want read access, create an API key **without** write access - the six write tools
+> want read access, create an API key **without** write access - the 12 write tools
 > will then fail cleanly with a 403 and nothing can be modified.
 
 ## 1. Get your Zotero API credentials
@@ -79,7 +79,7 @@ npm run verify:live   # also queries the real library, using the ZOTERO_* env va
 ```
 
 `verify` launches the server over stdio exactly as an MCP client does, completes the
-handshake, checks all 12 tools are exposed with valid schemas, and confirms that a
+handshake, checks all 25 tools and 4 prompts are exposed with valid schemas, and confirms that a
 missing API key produces a readable error rather than a crash. `verify:live`
 additionally lists tags and collections and runs both a text search and a
 filter-only search.
@@ -96,10 +96,11 @@ Troubleshooting:
 
 ## Tools provided
 
-24 tools and 3 prompts.
+25 tools and 4 prompts.
 
 **Search and browse**
 - `zotero_search_items` - search title, creator and PDF full text, with type/tag/collection filters, boolean syntax, sorting and pagination
+- `zotero_find_duplicates` - scan the library or a collection for duplicate references by DOI, ISBN, or normalised title + author + year
 - `zotero_get_item` - fetch one item's full metadata
 - `zotero_get_item_children` - list an item's attachments and notes
 - `zotero_list_collections` - list top-level or nested collections
@@ -137,6 +138,7 @@ these provide method.
 
 | Prompt | What it does |
 | --- | --- |
+| `deduplicate_library` | Finds duplicate clusters, checks which record carries the PDF/notes, proposes merges for confirmation, then merges tags/collections and trashes redundant copies |
 | `screen_for_inclusion` | Screens items against stated criteria, shows decisions for confirmation *before* writing, then records them as tags and notes |
 | `extract_data` | Reads full text and pulls the same fields from every study into an extraction table, quoting the source sentence for each number |
 | `prisma_counts` | Produces PRISMA record counts, correctly excluding standalone attachments |
@@ -227,6 +229,11 @@ node mcp/zotero-mcp-server/dist/cli.js items --collection ABCD1234
 node mcp/zotero-mcp-server/dist/cli.js tags --filter TVET
 node mcp/zotero-mcp-server/dist/cli.js item ABCD1234
 node mcp/zotero-mcp-server/dist/cli.js children ABCD1234
+node mcp/zotero-mcp-server/dist/cli.js fulltext ABCD1234 --max 5000
+node mcp/zotero-mcp-server/dist/cli.js export --format ris --collection ABCD1234
+node mcp/zotero-mcp-server/dist/cli.js cite ABCD1234 --style apa
+node mcp/zotero-mcp-server/dist/cli.js trash
+node mcp/zotero-mcp-server/dist/cli.js schema journalArticle
 ```
 
 Add `--json` to any command for machine-readable output, so it composes with `jq` or

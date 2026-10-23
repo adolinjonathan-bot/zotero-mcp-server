@@ -122,4 +122,42 @@ Finish with the numbers laid out in PRISMA flow order, and note any that look in
       ],
     })
   );
+
+  server.registerPrompt(
+    "deduplicate_library",
+    {
+      title: "Deduplicate references for a systematic review",
+      description:
+        "Find duplicate items, review which record in each cluster has the richest metadata and attachments, merge tags/collections, and move redundant copies to the trash.",
+      argsSchema: {
+        collection: z.string().optional().describe("Collection key or name to deduplicate. Omit for the whole library."),
+      },
+    },
+    ({ collection }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Deduplicate ${collection ? `the collection "${collection}"` : "my Zotero library"} for a systematic review.
+
+How to work:
+1. If a collection name was given rather than an 8-character key, resolve it first with zotero_list_collections.
+2. Run zotero_find_duplicates to identify duplicate clusters by DOI, ISBN, and normalised title + author + year.
+3. For each cluster, check zotero_get_item_children on the candidate items so you know which copy has an attached PDF or child notes. Never trash the copy that holds the only PDF or reading notes.
+4. Present a clear table of proposed deduplications BEFORE modifying anything:
+   - Cluster #
+   - Item to KEEP (key, title, year, DOI, attachments)
+   - Item(s) to TRASH (key, why it is a duplicate)
+   - Any tags or collection memberships that need to be copied onto the kept item first
+5. Wait for my confirmation. Do NOT call any write or delete tool until I confirm.
+6. Once confirmed:
+   - Copy any missing tags onto the kept item with zotero_add_tags, and file it into any missing collections with zotero_add_items_to_collection.
+   - Move the redundant items to the Zotero trash with zotero_delete_items (always with permanent=false so they remain recoverable in Trash).
+7. Report the final PRISMA deduplication summary: total records scanned, duplicate clusters found, and total duplicate records removed before screening.`,
+          },
+        },
+      ],
+    })
+  );
 }

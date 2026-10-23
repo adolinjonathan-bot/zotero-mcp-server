@@ -76,9 +76,16 @@ const EXPECTED_TOOLS = [
   "zotero_get_items", "zotero_get_item_type_schema", "zotero_add_tags",
   "zotero_remove_tags", "zotero_delete_items", "zotero_remove_items_from_collection",
   "zotero_delete_collection",
+  // v1.3
+  "zotero_find_duplicates",
 ];
 
-const EXPECTED_PROMPTS = ["screen_for_inclusion", "extract_data", "prisma_counts"];
+const EXPECTED_PROMPTS = [
+  "screen_for_inclusion",
+  "extract_data",
+  "prisma_counts",
+  "deduplicate_library",
+];
 
 try {
   const init = await rpc("initialize", {
@@ -132,6 +139,10 @@ try {
     const q = await rpc("tools/call", { name: "zotero_search_items", arguments: { tag: "anything" } });
     check("filter-only search passes schema validation",
       !/validation error/i.test(textOf(q)), textOf(q).slice(0, 90));
+
+    const dup = await rpc("tools/call", { name: "zotero_find_duplicates", arguments: { max_items: 20 } });
+    check("zotero_find_duplicates passes schema validation",
+      !/validation error/i.test(textOf(dup)), textOf(dup).slice(0, 90));
 
     console.log("\n(protocol checks only -- run `npm run verify:live` with ZOTERO_* set to test the real library)");
   } else {

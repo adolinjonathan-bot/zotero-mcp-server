@@ -20,6 +20,107 @@ function errorContent(err: unknown) {
   return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
 }
 
+const STOPWORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in",
+  "into", "is", "of", "on", "or", "the", "to", "with", "case", "study",
+  "using", "via",
+]);
+
+function normText(s?: string): string {
+  return (s || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normDOI(d?: string): string {
+  return (d || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^\s*(https?:\/\/)?(dx\.)?doi\.org\//, "")
+    .replace(/^doi:\s*/, "")
+    .replace(/[).,;:\]}>'"]+$/, "");
+}
+
+function normISBN(s?: string): string {
+  return (s || "").replace(/[^0-9xX]/g, "").toLowerCase();
+}
+
+function titleTokens(s?: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of normText(s).split(" ")) {
+    if (w.length > 2 && !STOPWORDS.has(w)) out.add(w);
+  }
+  return out;
+}
+
+function bigramRatio(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const grams = (s: string) => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < s.length - 1; i++) {
+      const g = s.slice(i, i + 2);
+      m.set(g, (m.get(g) || 0) + 1);
+    }
+    return m;
+  };
+  const ga = grams(a);
+  const gb = grams(b);
+  let inter = 0;
+  let total = 0;
+  for (const [g, n] of ga) {
+    total += n;
+    if (gb.has(g)) inter += Math.min(n, gb.get(g)!);
+  }
+  for (const n of gb.values()) total += n;
+  return total ? (2 * inter) / total : 0;
+}
+
+function titleSimilarity(a?: string, b?: string): number {
+  const na = normText(a);
+  const nb = normText(b);
+  if (!na || !nb) return 0;
+  if (na === nb) return 1;
+  if ((na.length >= 25 && nb.includes(na)) || (nb.length >= 25 && na.includes(nb))) {
+    return 0.97;
+  }
+  const ta = titleTokens(a);
+  const tb = titleTokens(b);
+  let inter = 0;
+  for (const x of ta) if (tb.has(x)) inter++;
+  const dice = ta.size && tb.size ? (2 * inter) / (ta.size + tb.size) : 0;
+  return 0.45 * bigramRatio(na, nb) + 0.55 * dice;
+}
+
+function firstSurname(item: ZoteroItem): string {
+  const c = (item.data.creators || [])[0];
+  if (!c) return "";
+  if (c.lastName) return normText(c.lastName);
+  const parts = normText(c.name).split(" ").filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "";
+}
+
+function extractYear(date?: string): number | null {
+  const m = String(date || "").match(/(19|20)\d{2}/);
+  return m ? Number(m[0]) : null;
+}
+
+function completenessScore(item: ZoteroItem): number {
+  const d = item.data;
+  let score = 0;
+  if (d.DOI) score += 4;
+  if (d.abstractNote && d.abstractNote.length > 80) score += 3;
+  if (d.date) score += 1;
+  if (d.url) score += 1;
+  score += Math.min(3, (d.creators || []).length);
+  score += Math.min(2, (d.tags || []).length);
+  score += Math.min(2, (d.collections || []).length);
+  return score;
+}
+
 export function registerReadTools(server: McpServer): void {
   // ---- zotero_search_items ----
   const SearchItemsInput = z
@@ -433,6 +534,262 @@ Useful for discovering the exact tag spelling before using it in zotero_search_i
           return { content: [{ type: "text", text: "No tags found." }] };
         }
         return { content: [{ type: "text", text: truncate(tags.join(", ")) }] };
+      } catch (err) {
+        return errorContent(err);
+      }
+    }
+  );
+
+  // ---- zotero_find_duplicates ----
+  const FindDuplicatesInput = z
+    .object({
+      collection_key: z
+        .string()
+        .optional()
+        .describe("Restrict duplicate detection to a single collection; omit to scan the library"),
+      item_type: z
+        .string()
+        .default("-attachment")
+        .describe("Item type filter (supports Zotero boolean syntax). Defaults to '-attachment' so standalone files are excluded."),
+      tag: z
+        .string()
+        .optional()
+        .describe("Optional tag filter (supports Zotero boolean syntax)"),
+      title_threshold: z
+        .number()
+        .min(0.75)
+        .max(1.0)
+        .default(0.9)
+        .describe("Minimum normalised title similarity (0.75-1.0, default 0.90) for matching items that do not share an identifier"),
+      max_items: z
+        .number()
+        .int()
+        .min(10)
+        .max(500)
+        .default(200)
+        .describe("Maximum number of top-level items to scan (10-500, default 200)"),
+      response_format: FormatSchema,
+    })
+    .strict();
+
+  server.registerTool(
+    "zotero_find_duplicates",
+    {
+      title: "Find Duplicate Zotero Items",
+      description: `Scan the Zotero library (or a collection) for duplicate references.
+
+Args:
+  - collection_key (string, optional): scan one collection; omit for the whole library
+  - item_type (string, default '-attachment'): item type filter
+  - tag (string, optional): tag filter
+  - title_threshold (number, default 0.90): minimum title similarity for non-DOI matches
+  - max_items (number, default 200, max 500): max items to scan
+  - response_format ('markdown' | 'json', default 'markdown')
+
+Groups duplicate candidates using three signals:
+  1. Exact normalised DOI match
+  2. Exact normalised ISBN match
+  3. High normalised title similarity (>= title_threshold) with no conflicting DOI, corroborated by first-author surname and publication year (+/-1 year) where present
+
+Each cluster ranks its items by metadata completeness (DOI, abstract, creators, tags, collections) and recommends which key to keep and which to merge/trash.
+
+Does NOT modify or delete anything - read-only. Essential for PRISMA record deduplication.`,
+      inputSchema: FindDuplicatesInput.shape,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (params: z.infer<typeof FindDuplicatesInput>) => {
+      try {
+        const path = params.collection_key
+          ? `collections/${params.collection_key}/items/top`
+          : "items/top";
+        const all: ZoteroItem[] = [];
+        let totalAvailable = 0;
+
+        while (all.length < params.max_items) {
+          const batchLimit = Math.min(100, params.max_items - all.length);
+          const { data, totalResults } = await zoteroRequest<ZoteroItem[]>(path, {
+            query: {
+              itemType: params.item_type,
+              tag: params.tag,
+              limit: batchLimit,
+              start: all.length,
+            },
+          });
+          if (totalResults !== undefined) totalAvailable = totalResults;
+          const page = data || [];
+          all.push(...page);
+          if (page.length < batchLimit || (totalResults !== undefined && all.length >= totalResults)) {
+            break;
+          }
+        }
+
+        if (all.length < 2) {
+          return { content: [{ type: "text", text: `Scanned ${all.length} item(s); no duplicates found.` }] };
+        }
+
+        const prep = all.map((item) => ({
+          item,
+          doi: normDOI(item.data.DOI),
+          isbn: normISBN(typeof item.data.ISBN === "string" ? item.data.ISBN : ""),
+          title: item.data.title || "",
+          normTitle: normText(item.data.title),
+          author: firstSurname(item),
+          year: extractYear(item.data.date),
+          completeness: completenessScore(item),
+        }));
+
+        const parent = prep.map((_, i) => i);
+        const find = (x: number): number => {
+          while (parent[x] !== x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+          }
+          return x;
+        };
+        const reasons = new Map<number, Set<string>>();
+        const union = (a: number, b: number, reason: string) => {
+          const ra = find(a);
+          const rb = find(b);
+          const root = Math.min(ra, rb);
+          parent[Math.max(ra, rb)] = root;
+          const set = reasons.get(root) || new Set<string>();
+          if (reasons.has( Math.max(ra, rb) )) {
+            for (const r of reasons.get(Math.max(ra, rb))!) set.add(r);
+          }
+          set.add(reason);
+          reasons.set(root, set);
+        };
+
+        for (let i = 0; i < prep.length; i++) {
+          for (let j = i + 1; j < prep.length; j++) {
+            const a = prep[i];
+            const b = prep[j];
+
+            if (a.doi && b.doi) {
+              if (a.doi === b.doi) {
+                union(i, j, `exact DOI (${a.doi})`);
+              }
+              // Disjoint primary DOIs (unless one is a preprint and the user lowers the bar) should not merge silently
+              continue;
+            }
+
+            if (a.isbn && b.isbn && a.isbn.length >= 10 && a.isbn === b.isbn) {
+              union(i, j, `exact ISBN (${a.isbn})`);
+              continue;
+            }
+
+            if (!a.normTitle || !b.normTitle || a.normTitle.length < 12 || b.normTitle.length < 12) {
+              continue;
+            }
+
+            const sim = titleSimilarity(a.title, b.title);
+            if (sim < params.title_threshold) continue;
+
+            // Check for author or year contradiction
+            if (a.author && b.author && a.author !== b.author && !a.author.includes(b.author) && !b.author.includes(a.author)) {
+              continue;
+            }
+            if (a.year && b.year && Math.abs(a.year - b.year) > 1) {
+              continue;
+            }
+
+            const corroborated = (a.author && b.author) || (a.year && b.year) || sim >= 0.96;
+            if (!corroborated) continue;
+
+            const detail = [
+              `title ${Math.round(sim * 100)}%`,
+              a.author && b.author ? `author ${a.author}` : undefined,
+              a.year && b.year ? `year ${a.year}` : undefined,
+            ]
+              .filter(Boolean)
+              .join(" + ");
+            union(i, j, detail);
+          }
+        }
+
+        const groups = new Map<number, typeof prep>();
+        for (let i = 0; i < prep.length; i++) {
+          const r = find(i);
+          const g = groups.get(r) || [];
+          g.push(prep[i]);
+          groups.set(r, g);
+        }
+
+        const clusters = [...groups.entries()]
+          .filter(([, members]) => members.length > 1)
+          .map(([root, members]) => {
+            const sorted = [...members].sort((a, b) => b.completeness - a.completeness);
+            const keep = sorted[0].item;
+            const duplicateKeys = sorted.slice(1).map((m) => m.item.key);
+            const allTags = [...new Set(sorted.flatMap((m) => (m.item.data.tags || []).map((t) => t.tag)))];
+            const allCollections = [...new Set(sorted.flatMap((m) => m.item.data.collections || []))];
+            return {
+              evidence: [...(reasons.get(root) || [])].join("; "),
+              recommended_keep_key: keep.key,
+              duplicate_keys: duplicateKeys,
+              merged_tags: allTags,
+              merged_collections: allCollections,
+              items: sorted.map((m) => ({
+                key: m.item.key,
+                version: m.item.version,
+                itemType: m.item.data.itemType,
+                title: m.item.data.title,
+                date: m.item.data.date,
+                DOI: m.item.data.DOI,
+                has_abstract: Boolean(m.item.data.abstractNote && m.item.data.abstractNote.length > 0),
+                tags: (m.item.data.tags || []).map((t) => t.tag),
+                collections: m.item.data.collections || [],
+              })),
+            };
+          });
+
+        const redundantCount = clusters.reduce((acc, c) => acc + c.duplicate_keys.length, 0);
+        const output = {
+          scanned: all.length,
+          total_in_scope: totalAvailable || all.length,
+          cluster_count: clusters.length,
+          redundant_item_count: redundantCount,
+          clusters,
+        };
+
+        if (!clusters.length) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Scanned ${all.length} item(s)${totalAvailable > all.length ? ` (of ${totalAvailable} in scope)` : ""}; no duplicate clusters found.`,
+              },
+            ],
+            structuredContent: output,
+          };
+        }
+
+        if (params.response_format === ResponseFormat.JSON) {
+          return { content: [{ type: "text", text: truncate(JSON.stringify(output, null, 2)) }], structuredContent: output };
+        }
+
+        const mdLines = [
+          `Scanned ${output.scanned} item(s)${output.total_in_scope > output.scanned ? ` of ${output.total_in_scope}` : ""}: found **${clusters.length} duplicate cluster(s)** (${redundantCount} redundant record(s)).`,
+          "",
+        ];
+        clusters.forEach((c, idx) => {
+          mdLines.push(`### Cluster ${idx + 1} — ${c.evidence}`);
+          mdLines.push(`- **Recommended to keep:** \`${c.recommended_keep_key}\``);
+          mdLines.push(`- **Duplicates to merge/trash:** ${c.duplicate_keys.map((k) => `\`${k}\``).join(", ")}`);
+          if (c.merged_tags.length) mdLines.push(`- **Combined tags:** ${c.merged_tags.join(", ")}`);
+          if (c.merged_collections.length) mdLines.push(`- **Combined collections:** ${c.merged_collections.join(", ")}`);
+          for (const it of c.items) {
+            mdLines.push(
+              `  - \`${it.key}\` (v${it.version}, ${it.itemType}) "${it.title || "(untitled)"}"` +
+                (it.date ? ` [${it.date}]` : "") +
+                (it.DOI ? ` DOI:${it.DOI}` : "") +
+                (it.has_abstract ? " +abstract" : "")
+            );
+          }
+          mdLines.push("");
+        });
+
+        return { content: [{ type: "text", text: truncate(mdLines.join("\n")) }], structuredContent: output };
       } catch (err) {
         return errorContent(err);
       }

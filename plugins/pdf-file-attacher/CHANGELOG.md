@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.5.0
+
+Refinements and fixes for the three **Online** commands (`Check Titles & Abstracts Online…`, `Find Missing DOIs…`, `Check for Retractions…`) and the shared review dialog, following live testing on Zotero 10:
+
+- **Fixed: upside-down row sorting in `Check Titles & Abstracts Online…`.** Previously, `no-doi` (`No DOI in Zotero — skipped`) was ranked ahead of `authority-truncated` and `authority-missing`, burying fixable abstracts below rows of uncheckable items. Actionable fixes (`authority-missing`, `authority-truncated`, `authority-dirty`, `authority-divergent`) and real content conflicts (`authority-title`, `authority-conflict`) now sort to the top of the table, with `"No DOI"` rows placed at the bottom.
+- **Fixed: misleading confidence score on `authority-truncated`.** When an item's stored abstract was verified as an exact prefix of the publisher's deposited abstract, `authority.js` previously passed the raw length ratio (`114 chars / 1869 chars = 0.12`) as the row's confidence score, painting a 100%-confirmed prefix completion as a red `0.12` badge. Confirmed prefix completions now carry `score: 1.00`, with the character expansion (`114 chars → 1869 chars`) stated in the row description alongside the full replacement text.
+- **Fixed: summary header math in `Check Titles & Abstracts Online…` and `Check for Retractions…`.** The dialog summary now explicitly distinguishes items checked by DOI from items skipped for having no DOI (`Checked 11 items with DOIs — 5 fixable, 5 already match (9 had no DOI)`).
+- **Fixed: missing matched title, venue, and verification details in the `Find Missing DOIs…` Inspector.** Opening the Further Review Inspector on a proposed DOI now displays **Matched Title**, **Journal / Venue**, and **Verification** alongside the proposed DOI, and displays the full publisher abstract on the right even for read-only conflict rows in `Check Titles & Abstracts Online…`.
+- **Fixed: shifted column header in `Check for Retractions…`.** When `spec.showScore === false`, `#aa-col-score` is now hidden so the 4 header labels align with the 4-column `.no-score` grid instead of wrapping `INSPECT` onto a second line.
+- **Improved: `Further Review` button target.** Clicking `Further Review` from the header now jumps directly to the first row requiring a human decision (`Needs review`) or carrying substantive comparison data, rather than landing on `"No DOI"` bookkeeping rows.
+
+## 1.4.0
+
+- **New dedicated command: `AutoAttach: Check PDF Languages…`.** Separated PDF language detection (`EN`, `FR`, `PT`, `ES`, plus bilingual document detection) from `Check Titles & Abstracts…` into its own right-click command so abstract verification and PRISMA language screening never clutter each other's review tables.
+- **Normalized language confidence scores to `[0, 1]`.** Replaced raw stopword density (`0.06`–`0.38`) with a normalized confidence score (`0.75`–`1.00`) based on stopword hit count and lead margin over the runner-up language, and raised the minimum classification threshold to avoid false positives on sparse text.
+- **Fixed: Further Review Inspector card scrolling and field labels.** Enforced `display: block` on `.aa-insp-card` so vertical scrolling never clips the top title when comparing long abstracts, and mapped internal Zotero field names (`abstractNote` → `Abstract`) to human-readable headings.
+- **Clearer finding descriptions across offline verification.** Rewrote ambiguous descriptions in `verify.js` to state exact character lengths, overlap percentages, and proposed actions without filler.
+
+## 1.3.0
+
+- **New: Side-by-Side Further Review Inspector (`Inspect ▸`).** Every row in the review dialog now carries an `Inspect ▸` button (plus a header `Further Review` toggle) that opens a dedicated two-column comparison panel:
+  - **Left card:** Source evidence — confidence score and runner-up margin, file path, extracted DOIs/arXiv IDs, embedded PDF `/Title`, Page-1 header title, current Zotero field value, and a scrollable preview of the first pages of extracted PDF text.
+  - **Right card:** Target Zotero item metadata, proposed field value, and—for PDF matching—an interactive **Candidate Zotero Items** switcher showing the top-scoring items for that PDF with one-click reassignment (`Use This Item`).
+  - **Quick actions:** `Open PDF`, `Show in Folder`, `Highlight in Zotero`, keyboard navigation (`←` / `→`, `Next Flagged ⚠`), and one-click row approval toggle.
+- **Automatic XUL/CSS cache invalidation on startup.** Added `startupcache-invalidate` and `chrome-flush-caches` in `bootstrap.js` so Zotero never serves stale dialog styles across plugin upgrades.
+
+## 1.2.0
+
+- **Redesigned shared Review Dialog (`results.xhtml`, `results.css`, `results.js`) and Preferences pane:**
+  - Interactive filter tabs (**All**, **High confidence**, **Needs review**, **Reported only**) with live badge counts.
+  - Instant `Ctrl+F` search filtering across titles, authors, DOIs, filenames, and notes.
+  - Color-coded confidence pills (green high-confidence, amber review, red conflict/reported) with visual progress bars and runner-up margins.
+  - Expandable `Show full text ▾` toggles for long abstracts.
+- **Single-item selection prompt (`resolveTargetItems`).** Right-clicking a single item in a multi-item collection now asks whether to run on all items in the current view or only the single highlighted item.
+
+## 1.1.0
+
+- **Zotero 10 compatibility (`strict_max_version: 10.*`).** Widened the manifest compatibility range to support Zotero 7 through Zotero 10.
+- **Optimal swap refinement & DOI conflict surfacing in `Find PDFs`.** Added a 2-opt swap pass over greedy assignment so a 0.90/0.89 pair yields to a 0.88/0.00 pair when total library coverage improves, and surfaced PDF-vs-item DOI conflicts as unticked review warnings rather than silently dropping them.
+
 ## 1.0.1
 
 Three fixes, from the first real run of **Find Missing DOIs** over a 268-item

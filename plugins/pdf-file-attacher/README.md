@@ -16,13 +16,18 @@ matching would have found 7. AutoAttach found 64 of the 65 items missing full
 text — 17 by DOI, 40 by locating the item's title in the document body, 7 by
 filename.
 
-![The review dialog: 171 PDFs scanned against 268 items, 146 matches, each row
-showing its score and the evidence behind it](docs/screenshots/review-matches.png)
+![The review dialog: filter tabs, live search, score badges, confidence bars,
+and close-call warnings](docs/screenshots/review-matches-v15.png)
 
 Every proposed match carries the evidence it was made on, and nothing is written
-until you press **Attach**. The header says plainly what the run could not do —
-here, one scanned PDF with no text layer, and four rows left unticked because a
-second item scored almost as well.
+until you press **Attach**. Filter tabs (**All**, **High confidence**, **Needs
+review**, **Reported only**), live `Ctrl+F` search, and a side-by-side **Further
+Review Inspector** (`Inspect ▸`) let you examine any row in detail — including
+extracted PDF text, current vs. proposed fields, and alternative candidate
+items — before committing a single change:
+
+![The Further Review Inspector: side-by-side comparison of current Zotero
+metadata, extracted PDF text preview, and proposed changes](docs/screenshots/deep-inspector.png)
 
 ## Install
 
@@ -43,16 +48,35 @@ Set your downloads folder once in **Edit → Settings → AutoAttach**, then:
 
 | Where | Command | Does |
 | --- | --- | --- |
-| Right-click items | **AutoAttach: Find PDFs for Selected Items…** | matches the selection |
+| Right-click items | **AutoAttach: Find PDFs for Selected Items…** | matches the selection by DOI, arXiv ID, embedded metadata, and first-page text |
 | Right-click items | **AutoAttach: Rename Attached PDFs** | renames existing attachments to your template |
-| Right-click items | **AutoAttach: Check Titles & Abstracts…** | repairs damaged abstracts, detects language, and flags anything that doesn't match its own PDF |
-| Right-click items | **AutoAttach: Check Titles & Abstracts Online…** 🌐 | compares them against what the publisher deposited |
-| Right-click items | **AutoAttach: Find Missing DOIs…** 🌐 | looks up DOIs by title against Crossref and OpenAlex |
-| Right-click items | **AutoAttach: Check for Retractions…** 🌐 | looks up every DOI against OpenAlex |
+| Right-click items | **AutoAttach: Check Titles & Abstracts…** | repairs damaged/truncated abstracts and flags anything that doesn't match its own attached PDF |
+| Right-click items | **AutoAttach: Check PDF Languages…** | detects the language of attached PDFs (EN/FR/PT/ES), fills empty `language` fields, and flags mismatches or bilingual documents |
+| Right-click items | **AutoAttach: Check Titles & Abstracts Online…** 🌐 | compares titles and abstracts against what the publisher deposited in OpenAlex, Europe PMC, and Crossref |
+| Right-click items | **AutoAttach: Find Missing DOIs…** 🌐 | looks up DOIs by title, author, and year against Crossref and OpenAlex |
+| Right-click items | **AutoAttach: Check for Retractions…** 🌐 | screens every DOI against OpenAlex and tags retracted works |
 | Tools menu | **AutoAttach…** | matches the whole selected collection, or the library |
 | Tools menu | **AutoAttach: Undo a Run…** | reverses what an earlier run changed |
 | Tools menu | **AutoAttach: Export Change History…** | every change ever made, as one CSV |
 | Tools menu | **AutoAttach: Open Reports Folder** | the per-run CSV reports |
+
+### Recommended workflow order
+
+Because **Find Missing DOIs** unlocks both **1.00 exact-DOI PDF matching** and
+**online abstract/retraction checks**, the best sequence on a newly imported
+collection is:
+
+1. **AutoAttach: Find Missing DOIs…** 🌐 — fills missing DOIs for journal articles first
+2. **AutoAttach: Find PDFs for Selected Items…** — attaches PDFs using the newly added DOIs, arXiv IDs, and first-page titles
+3. **AutoAttach: Check Titles & Abstracts Online…** 🌐 — fetches complete publisher abstracts from OpenAlex, Europe PMC, and Crossref
+4. **AutoAttach: Check Titles & Abstracts…** — offline check for preprints/reports without DOIs, plus catches wrong-PDF attachments
+5. **AutoAttach: Check PDF Languages…** — verifies attached PDFs match your PRISMA language criteria
+6. **AutoAttach: Check for Retractions…** 🌐 — screens all DOIs against OpenAlex
+
+![Checking titles and abstracts with per-row Inspect buttons and filter
+tabs](docs/screenshots/verify-abstracts.png)
+
+![Finding missing DOIs online against Crossref and OpenAlex](docs/screenshots/missing-dois.png)
 
 Per-item commands live on the right-click menu — the three that use the network
 carry a globe icon and an **Online** label:
@@ -369,7 +393,7 @@ Produces `build/autoattach-<version>.xpi` and `build/update.json`. No
 dependencies.
 
 To install a local build: Zotero → **Tools → Plugins** → gear → **Install Plugin
-From File…** → pick `build/autoattach-1.1.0.xpi`. To see what it is doing, turn
+From File…** → pick `build/autoattach-1.5.0.xpi`. To see what it is doing, turn
 on **Help → Debug Output Logging → Enable**, then **View Output**; every message
 is prefixed `AutoAttach:`. Errors also land in **Tools → Developer → Error
 Console**.
@@ -394,7 +418,7 @@ same `{ candidates: [...], sigs: [...] }` shape. Those contain real document
 text, so `test/fixtures.local.json` is gitignored — keep it that way.
 
 To release: bump `version` in `manifest.json`, commit and push to `main`, then
-either push a matching tag (`pdf-file-attacher-v1.1.0`) so GitHub Actions
+either push a matching tag (`pdf-file-attacher-v1.5.0`) so GitHub Actions
 publishes the release and refreshes `update.json`, or run
 `npm run release:plugin` from the repository root to publish locally.
 

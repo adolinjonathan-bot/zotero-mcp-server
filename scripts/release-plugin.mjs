@@ -286,12 +286,26 @@ async function api(method, url, { body, raw, contentType } = {}) {
  * without this it takes the badge - putting a machine-readable JSON file at the
  * top of the repository instead of the thing people actually install.
  */
+function extractChangelogNotes(dir, ver) {
+	const p = path.join(dir, "CHANGELOG.md");
+	if (!fs.existsSync(p)) return "";
+	const lines = fs.readFileSync(p, "utf8").split(/\r?\n/);
+	const start = lines.findIndex(l => l.trim() === `## ${ver}` || l.trim().startsWith(`## ${ver} `));
+	if (start < 0) return "";
+	let end = lines.findIndex((l, i) => i > start && /^##\s+/.test(l));
+	if (end < 0) end = lines.length;
+	return lines.slice(start + 1, end).join("\n").trim();
+}
+
 async function publish({ tag: relTag, title, notes, file, target, latest = true }) {
 	const name = path.basename(file);
 
 	if (hasGh) {
 		if (tryRun("gh", ["release", "view", relTag], { capture: true })) {
 			console.log("    release exists, replacing the asset");
+			if (notes) {
+				run("gh", ["release", "edit", relTag, "--title", title, "--notes", notes]);
+			}
 			run("gh", ["release", "upload", relTag, file, "--clobber"]);
 		}
 		else {
@@ -315,13 +329,22 @@ async function publish({ tag: relTag, title, notes, file, target, latest = true 
 				// The API takes this as a string, not a boolean.
 				make_latest: latest ? "true" : "false",
 				...(target ? { target_commitish: target } : {}),
-				...(notes ? { body: notes } : { generate_release_notes: true }),
+				...(notes ? { body: notes, generate_release_notes: true } : { generate_release_notes: true }),
 			},
 		});
 		console.log("    created release");
 	}
 	else {
 		console.log("    release exists, replacing the asset");
+		if (notes) {
+			await api("PATCH", `/repos/${repo}/releases/${release.id}`, {
+				body: {
+					name: title,
+					body: notes,
+					make_latest: latest ? "true" : "false",
+				},
+			});
+		}
 		// Uploading a duplicate name 422s, so the old asset goes first. This is
 		// what gh's --clobber does.
 		for (const a of release.assets.filter(a => a.name === name)) {
@@ -337,9 +360,11 @@ async function publish({ tag: relTag, title, notes, file, target, latest = true 
 }
 
 step(5, "Publish the download release");
+const changelogNotes = extractChangelogNotes(pluginDir, version);
 await publish({
 	tag,
 	title: `${manifest.name} (Zotero plugin) ${version}`,
+	notes: changelogNotes,
 	file: xpiPath,
 });
 

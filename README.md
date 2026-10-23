@@ -11,7 +11,7 @@ accounting - rather than as a demo.
 | Component | Runs where | Status |
 | --- | --- | --- |
 | [`mcp/zotero-mcp-server`](mcp/zotero-mcp-server/) | Any MCP client, or as a standalone CLI | **v1.3.0** |
-| [`plugins/pdf-file-attacher`](plugins/pdf-file-attacher/) (AutoAttach) | Inside the Zotero desktop app (`.xpi`) | **v1.1.0** |
+| [`plugins/pdf-file-attacher`](plugins/pdf-file-attacher/) (AutoAttach) | Inside the Zotero desktop app (`.xpi`, Zotero 7–10) | **v1.5.0** |
 | [`agent-skills/`](agent-skills/) | Loaded by an AI agent | **3 skills** |
 | [`core/`](core/) | Shared libraries | not yet needed |
 | [`docs/`](docs/) | Cross-package documentation | in progress |
@@ -28,12 +28,21 @@ zotero-toolkit/
 
 [**AutoAttach**](plugins/pdf-file-attacher/) matches downloaded PDFs to the items
 you already have by reading what is inside each file — DOI, arXiv ID, embedded
-metadata, first-page text — rather than comparing filenames. Every match carries
-the evidence it was made on, and nothing is written until you confirm:
+metadata, first-page text — rather than comparing filenames. It also verifies
+titles, abstracts, and document languages offline against attached PDFs, and
+online against Crossref, OpenAlex, and Europe PMC (plus retraction screening).
+Every match or repair carries the evidence it was made on, with filter tabs,
+live search, and a side-by-side **Further Review Inspector** (`Inspect ▸`) so
+nothing is written until you confirm:
 
-[![The AutoAttach review dialog: 171 PDFs scanned against 268 items, 146 matches,
-each row showing its score and the evidence behind
-it](plugins/pdf-file-attacher/docs/screenshots/review-matches.png)](plugins/pdf-file-attacher/)
+[![The AutoAttach v1.5 review dialog: filter tabs, live search, score badges,
+confidence bars, and close-call warnings](plugins/pdf-file-attacher/docs/screenshots/review-matches-v15.png)](plugins/pdf-file-attacher/)
+
+[![The Further Review Inspector: side-by-side comparison of current Zotero
+metadata, extracted PDF text preview, and proposed changes](plugins/pdf-file-attacher/docs/screenshots/deep-inspector.png)](plugins/pdf-file-attacher/)
+
+[![Online DOI lookup against Crossref and OpenAlex with strict title, author,
+and year corroboration](plugins/pdf-file-attacher/docs/screenshots/missing-dois.png)](plugins/pdf-file-attacher/)
 
 It runs inside Zotero, and every command ends in that same reviewed dialog:
 

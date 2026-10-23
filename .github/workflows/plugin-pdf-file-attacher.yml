@@ -116,6 +116,22 @@ jobs:
       - name: Build XPI
         run: node scripts/build.mjs --owner "${{ github.repository }}"
 
+      - name: Extract changelog section
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.PLUGIN_VERSION;
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const start = lines.findIndex(l => l.trim() === "## " + ver || l.trim().startsWith("## " + ver + " "));
+            let body = "";
+            if (start >= 0) {
+              let end = lines.findIndex((l, i) => i > start && /^##\s+/.test(l));
+              if (end < 0) end = lines.length;
+              body = lines.slice(start + 1, end).join("\n").trim();
+            }
+            fs.writeFileSync("build/release-notes.md", body);
+          '
+
       # softprops resolves paths from the workspace root, not working-directory.
       #
       # The title carries the product name because this repository publishes more
@@ -126,6 +142,7 @@ jobs:
         with:
           name: "AutoAttach (Zotero plugin) ${{ env.PLUGIN_VERSION }}"
           files: plugins/pdf-file-attacher/build/autoattach-*.xpi
+          body_path: plugins/pdf-file-attacher/build/release-notes.md
           generate_release_notes: true
 
       # Zotero polls one stable URL for the update manifest, so update.json lives

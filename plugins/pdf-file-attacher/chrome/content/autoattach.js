@@ -77,6 +77,13 @@ Zotero.AutoAttach = {
 				run: w => this.Verify.run(w),
 			},
 			{
+				id: "language",
+				menu: "item",
+				label: "AutoAttach: Check PDF Languages…",
+				online: false,
+				run: w => this.Language.run(w),
+			},
+			{
 				id: "authority",
 				menu: "item",
 				label: "AutoAttach: Check Titles & Abstracts Online…",
@@ -1497,7 +1504,10 @@ Zotero.AutoAttach = {
 				if (doRename && att) {
 					try {
 						const base = Zotero.Attachments.getFileBaseNameFromItem(parent);
-						if (base) await att.renameAttachmentFile(base + ".pdf");
+						if (base) {
+							const cleanBase = base.replace(/\.+$/, "");
+							await att.renameAttachmentFile(cleanBase + ".pdf");
+						}
 					} catch (e) {
 						Zotero.debug("AutoAttach: rename failed - " + e);
 					}
@@ -1540,9 +1550,10 @@ Zotero.AutoAttach = {
 	// ------------------------------------------------------ rename command ---
 
 	async renameSelection(window) {
-		const items = window.ZoteroPane.getSelectedItems();
+		const items = this.resolveTargetItems(window);
+		if (!items.length) return;
 		const run = this.Journal.begin("rename", "Rename attached PDFs");
-		let ok = 0, skipped = 0;
+		let ok = 0, already = 0, skipped = 0;
 		for (const item of items) {
 			if (!item.isRegularItem()) continue;
 			const kids = await Zotero.Items.getAsync(item.getAttachments());
@@ -1551,13 +1562,14 @@ Zotero.AutoAttach = {
 				try {
 					const base = Zotero.Attachments.getFileBaseNameFromItem(item);
 					if (!base) { skipped++; continue; }
+					const cleanBase = base.replace(/\.+$/, "");
 					// Captured before the rename, since afterwards there is no
 					// way to know what the file used to be called.
 					let was = "";
 					try { was = PathUtils.filename(await k.getFilePathAsync()); }
 					catch (e) { /* recorded as unknown below */ }
-					const now = base + ".pdf";
-					if (was === now) { skipped++; continue; }
+					const now = cleanBase + ".pdf";
+					if (was === now) { already++; continue; }
 
 					await k.renameAttachmentFile(now);
 					if (was) {
@@ -1584,9 +1596,17 @@ Zotero.AutoAttach = {
 		await this.Journal.commit(run);
 		const pw = new Zotero.ProgressWindow();
 		pw.changeHeadline("AutoAttach");
-		pw.addDescription("Renamed " + ok + (skipped ? ", skipped " + skipped : ""));
+		if (ok === 0 && already > 0 && skipped === 0) {
+			pw.addDescription(`All ${already} attached PDF${already === 1 ? "" : "s"} already match Zotero's filename template`);
+		}
+		else {
+			const parts = [`Renamed ${ok} PDF${ok === 1 ? "" : "s"}`];
+			if (already) parts.push(`${already} already named`);
+			if (skipped) parts.push(`${skipped} skipped`);
+			pw.addDescription(parts.join(", "));
+		}
 		pw.show();
-		pw.startCloseTimer(4000);
+		pw.startCloseTimer(4500);
 	},
 
 	// ---------------------------------------------------------------- utils --

@@ -234,7 +234,7 @@ Zotero.AutoAttach.Verify = {
 	inspectLanguage({ language, pdfText, hasPdf, pdfLang }) {
 		const L = this.AA.Language;
 		const found = [];
-		if (!hasPdf || String(pdfText || "").trim().length <= 400) return found;
+		if (!hasPdf || String(pdfText || "").trim().length <= 60) return found;
 
 		const got = L.detect(pdfText);
 		if (!got.code || got.confidence < L.MIN_CONFIDENCE) return found;
@@ -247,9 +247,9 @@ Zotero.AutoAttach.Verify = {
 			found.push({
 				kind: "language-missing",
 				score: got.confidence,
-				label: `No language recorded — the PDF is in ${got.name}`,
-				detail: `${pct(got.dominance)} of the classified text`
-					+ (declared === got.code ? ", and the PDF declares the same" : "")
+				label: `Fill blank Language field: ${got.name} ("${got.code}")`,
+				detail: `Detected ${got.name} (${pct(got.dominance)} of text)`
+					+ (declared === got.code ? ", matching PDF metadata" : "")
 					+ (got.mixed
 						? `; also contains ${got.others.map(o => o.name).join(" and ")}`
 						: ""),
@@ -258,21 +258,12 @@ Zotero.AutoAttach.Verify = {
 			});
 		}
 		else if (have !== got.code) {
-			/*
-			 * Offered, but never pre-ticked. The disagreement means either the
-			 * metadata is wrong or the wrong PDF is attached, and this cannot
-			 * tell which - the same ambiguity as a conflicting abstract. The
-			 * difference is that writing a language field is cheap to reverse,
-			 * so it is offered rather than merely reported.
-			 */
 			found.push({
 				kind: "language-mismatch",
 				score: got.confidence,
 				needsLook: true,
-				label: `Recorded as ${L.name(have)}, but the PDF reads as ${got.name}`,
-				detail: `${pct(got.dominance)} of the classified text is ${got.name}`
-					+ "; either the language field is wrong or the wrong PDF is "
-					+ "attached",
+				label: `Language mismatch: recorded as ${L.name(have)}, but PDF is in ${got.name}`,
+				detail: `PDF text is ${pct(got.dominance)} ${got.name} — update Language to "${got.code}" or check if the wrong PDF is attached`,
 				value: got.code,
 				field: "language",
 			});
@@ -283,12 +274,8 @@ Zotero.AutoAttach.Verify = {
 				kind: "language-mixed",
 				readOnly: true,
 				score: got.dominance,
-				label: `Mixed languages — mostly ${got.name}`,
-				detail: got.others
-					.map(o => `${pct(o.share)} ${o.name}`).join(", ")
-					+ ` alongside ${pct(got.dominance)} ${got.name}`
-					+ " — normal for a report with a translated abstract, but worth "
-					+ "knowing when you report language eligibility",
+				label: `Mixed-language PDF — primarily ${got.name}`,
+				detail: `Contains ${got.others.map(o => `${pct(o.share)} ${o.name}`).join(", ")} alongside ${pct(got.dominance)} ${got.name}`,
 			});
 		}
 
@@ -302,11 +289,24 @@ Zotero.AutoAttach.Verify = {
 		const pdf = String(pdfText || "");
 		// A PDF with no text layer cannot answer anything; treat it as absent
 		// rather than as evidence of a conflict.
-		const usablePdf = hasPdf && pdf.trim().length > 400;
+		const usablePdf = hasPdf && pdf.trim().length > 60;
+
+		// -- title tidying -------------------------------------------------
+		if (title) {
+			const t = this.cleanTitle(title);
+			if (t.changed) {
+				found.push({
+					kind: "dirty-title",
+					score: 1,
+					label: "Clean title (" + t.why.join(", ") + ")",
+					detail: "Proposed: " + t.text,
+					value: t.text,
+					field: "title",
+				});
+			}
+		}
 
 		// -- the abstract belongs to another paper -------------------------
-		// Checked before the repairs: if this is the wrong abstract entirely,
-		// tidying its punctuation is beside the point.
 		if (abs.length > 120 && usablePdf) {
 			const cov = this.coverage(cleaned.text, pdf);
 			if (cov < this.CONFLICT_AT) {
@@ -314,10 +314,8 @@ Zotero.AutoAttach.Verify = {
 					kind: "conflict-abstract",
 					readOnly: true,
 					score: cov,
-					label: "Abstract does not match this item's own PDF",
-					detail: `only ${Math.round(cov * 100)}% of its words appear in the `
-						+ "attached PDF — either the abstract or the PDF belongs to "
-						+ "another paper",
+					label: "Abstract does not match the attached PDF",
+					detail: `Only ${Math.round(cov * 100)}% of the abstract's words appear in the PDF — check whether the right PDF is attached`,
 				});
 			}
 		}
@@ -329,9 +327,8 @@ Zotero.AutoAttach.Verify = {
 					kind: "conflict-title",
 					readOnly: true,
 					score: cov,
-					label: "Title does not appear in this item's own PDF",
-					detail: `only ${Math.round(cov * 100)}% of the title's words are on `
-						+ "the first pages — the wrong PDF may be attached",
+					label: "Title does not appear on the first pages of the attached PDF",
+					detail: `Only ${Math.round(cov * 100)}% of the title's words appear on the first pages — the wrong PDF may be attached`,
 				});
 			}
 		}
@@ -343,8 +340,8 @@ Zotero.AutoAttach.Verify = {
 				found.push({
 					kind: "missing",
 					score: 1,
-					label: "No abstract — one was found in the PDF",
-					detail: `${fromDoc.length} characters, read from the document`,
+					label: "Fill missing abstract from attached PDF",
+					detail: `Extracted from PDF (${fromDoc.length} chars): ${fromDoc.slice(0, 140)}…`,
 					value: fromDoc,
 					field: "abstractNote",
 				});
@@ -353,10 +350,10 @@ Zotero.AutoAttach.Verify = {
 				found.push({
 					kind: "missing-nosource",
 					readOnly: true,
-					label: "No abstract",
+					label: "Missing abstract (not found in PDF)",
 					detail: hasPdf
-						? "and none could be read from the attached PDF"
-						: "and there is no PDF to read one from",
+						? "No 'Abstract' section could be read from the attached PDF — try 'Check Titles & Abstracts Online'"
+						: "No PDF attached — try 'Check Titles & Abstracts Online'",
 				});
 			}
 			return found;
@@ -366,12 +363,6 @@ Zotero.AutoAttach.Verify = {
 		const cut = this.truncationSigns(cleaned.text);
 		if (cut.length) {
 			const fromDoc = usablePdf ? this.fromPdf(pdf) : "";
-			/*
-			 * The prefix test. If what the item holds is the opening of what
-			 * the document prints, this is unambiguously a truncation and
-			 * replacing it cannot lose anything. Anything short of that is a
-			 * difference, not a cut, and a human has to look.
-			 */
 			const AA = this.AA;
 			const isPrefix = fromDoc
 				&& AA.norm(fromDoc).startsWith(AA.norm(cleaned.text).slice(0, 120))
@@ -380,9 +371,8 @@ Zotero.AutoAttach.Verify = {
 				found.push({
 					kind: "truncated",
 					score: 1,
-					label: "Abstract is cut short — the PDF has the rest",
-					detail: cut.join("; ") + `; the document has `
-						+ `${fromDoc.length} characters against ${cleaned.text.length}`,
+					label: "Complete truncated abstract from attached PDF",
+					detail: `Replaces cut-off abstract (${cleaned.text.length} chars, ${cut.join(", ")}) with full text from PDF (${fromDoc.length} chars)`,
 					value: fromDoc,
 					field: "abstractNote",
 				});
@@ -391,12 +381,11 @@ Zotero.AutoAttach.Verify = {
 			found.push({
 				kind: "truncated-nosource",
 				readOnly: true,
-				label: "Abstract looks cut short",
+				label: "Abstract appears cut short (cannot auto-complete offline)",
 				detail: cut.join("; ")
 					+ (fromDoc
-						? "; the PDF has a longer one, but it does not begin the same "
-							+ "way, so it is not simply the missing remainder"
-						: "; nothing longer could be read from the PDF"),
+						? " — PDF abstract differs in wording; try 'Check Titles & Abstracts Online'"
+						: " — no longer abstract found in PDF; try 'Check Titles & Abstracts Online'"),
 			});
 		}
 
@@ -405,28 +394,11 @@ Zotero.AutoAttach.Verify = {
 			found.push({
 				kind: "dirty",
 				score: 1,
-				label: "Abstract carries " + cleaned.why.join(", "),
-				detail: cleaned.text.length === abs.length
-					? "cleaned in place"
-					: `${abs.length} characters down to ${cleaned.text.length}`,
+				label: "Clean abstract (" + cleaned.why.join(", ") + ")",
+				detail: `Removes ${cleaned.why.join(", ")} (${abs.length} → ${cleaned.text.length} chars)`,
 				value: cleaned.text,
 				field: "abstractNote",
 			});
-		}
-
-		// -- title tidying -------------------------------------------------
-		if (title) {
-			const t = this.cleanTitle(title);
-			if (t.changed) {
-				found.push({
-					kind: "dirty-title",
-					score: 1,
-					label: "Title carries " + t.why.join(", "),
-					detail: t.text,
-					value: t.text,
-					field: "title",
-				});
-			}
 		}
 
 		return found;
@@ -515,25 +487,17 @@ Zotero.AutoAttach.Verify = {
 				progress.setText((n + 1) + " / " + items.length);
 				progress.setProgress(Math.round(((n + 1) / items.length) * 100));
 
-				const { text, path, pdfLang } = await this.pdfTextFor(item);
+				const { text, path } = await this.pdfTextFor(item);
 				if (path) withPdf++;
-				if (path && text.trim().length <= 400) noText++;
+				if (path && text.trim().length <= 60) noText++;
 
 				const title = item.getField("title") || "";
-				const findingsFor = [
-					...this.inspect({
-						title,
-						abstract: item.getField("abstractNote") || "",
-						pdfText: text,
-						hasPdf: !!path,
-					}),
-					...this.inspectLanguage({
-						language: item.getField("language") || "",
-						pdfText: text,
-						hasPdf: !!path,
-						pdfLang,
-					}),
-				];
+				const findingsFor = this.inspect({
+					title,
+					abstract: item.getField("abstractNote") || "",
+					pdfText: text,
+					hasPdf: !!path,
+				});
 				for (const f of findingsFor) {
 					findings.push(Object.assign(f, {
 						itemID: item.id,
@@ -557,16 +521,14 @@ Zotero.AutoAttach.Verify = {
 			Services.prompt.alert(window, "AutoAttach",
 				`Checked ${items.length} item${items.length === 1 ? "" : "s"} `
 				+ `against ${withPdf} attached PDF${withPdf === 1 ? "" : "s"}.\n\n`
-				+ "Nothing looks wrong with the titles or abstracts.");
+				+ "All titles and abstracts are clean.");
 			return;
 		}
 
-		// Conflicts first: they are the reason to run this at all, and they are
-		// the only findings that cannot be fixed by pressing a button.
 		const rank = { "conflict-abstract": 0, "conflict-title": 1,
-			"language-mismatch": 2, "truncated-nosource": 3, "missing-nosource": 4,
-			"language-mixed": 5, "truncated": 6, "missing": 7,
-			"language-missing": 8, "dirty": 9, "dirty-title": 10 };
+			"truncated-nosource": 2, "missing-nosource": 3,
+			"truncated": 4, "missing": 5,
+			"dirty": 6, "dirty-title": 7 };
 		findings.sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
 
 		const fixable = findings.filter(f => !f.readOnly).length;
@@ -574,22 +536,16 @@ Zotero.AutoAttach.Verify = {
 		const unticked = findings.filter(f => !f.readOnly && f.needsLook).length;
 		const notes = [];
 		if (unticked) {
-			notes.push(`${unticked} ${unticked === 1 ? "is" : "are"} fixable but `
-				+ "left unticked — the fix is clear, which side is wrong is not");
+			notes.push(`${unticked} fix${unticked === 1 ? " is" : "es are"} left unticked for your confirmation`);
 		}
 		if (flagged) {
-			notes.push(`${flagged} finding${flagged === 1 ? " is" : "s are"} reported `
-				+ "only — a mismatch between an item and its own PDF cannot be "
-				+ "resolved from here, because either side could be the wrong one");
+			notes.push(`${flagged} issue${flagged === 1 ? " requires" : "s require"} manual review (cannot be auto-fixed offline)`);
 		}
 		if (noText) {
-			notes.push(`${noText} PDF${noText === 1 ? " had" : "s had"} no readable `
-				+ "text and could not be checked against (scanned? needs OCR)");
+			notes.push(`${noText} PDF${noText === 1 ? " has" : "s have"} no selectable text (scanned image)`);
 		}
 		if (withPdf < items.length) {
-			notes.push(`${items.length - withPdf} item`
-				+ `${items.length - withPdf === 1 ? " has" : "s have"} no PDF here, `
-				+ "so only the text of their own fields could be judged");
+			notes.push(`${items.length - withPdf} item${items.length - withPdf === 1 ? " has" : "s have"} no attached PDF`);
 		}
 
 		const accepted = await AA.present(window, {

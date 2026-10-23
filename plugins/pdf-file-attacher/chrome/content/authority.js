@@ -448,17 +448,13 @@ Zotero.AutoAttach.Authority = {
 
 		const notes = [];
 		if (unticked) {
-			notes.push(`${unticked} differ${unticked === 1 ? "s" : ""} from the `
-				+ "publisher's version without being a truncation of it, and "
-				+ `${unticked === 1 ? "is" : "are"} left unticked — the deposited `
-				+ "copy is not automatically the better one");
+			notes.push(`${unticked} abstract${unticked === 1 ? "" : "s"} differ in wording from the publisher's copy and ${unticked === 1 ? "is" : "are"} left unticked — click Inspect to compare both versions`);
 		}
 		if (flagged) {
-			notes.push(`${flagged} ${flagged === 1 ? "is" : "are"} reported only`);
+			notes.push(`${flagged} issue${flagged === 1 ? " is" : "s are"} reported for manual review`);
 		}
 		if (sound) {
-			notes.push(`${sound} matched what was deposited and ${sound === 1
-				? "is" : "are"} not listed`);
+			notes.push(`${sound} item${sound === 1 ? "" : "s"} already matched the publisher record`);
 		}
 
 		const accepted = await AA.present(window, {

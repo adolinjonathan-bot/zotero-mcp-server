@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "AutoAttach",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Attach downloaded PDFs to existing Zotero items by matching what is inside the file - DOI, arXiv ID, embedded metadata and first-page text - not the filename.",
   "homepage_url": "https://github.com/adolinjonathan-bot/zotero-toolkit",
   "author": "Jonathan Adolin",

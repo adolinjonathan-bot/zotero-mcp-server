@@ -425,10 +425,22 @@ var AutoAttachResults = {
 		grid.appendChild(this.el("div", "aa-insp-v", String(val)));
 	},
 
+	prettyFieldName(raw) {
+		const map = {
+			abstractNote: "Abstract",
+			title: "Title",
+			language: "Language",
+			Language: "Language",
+			DOI: "DOI",
+		};
+		return map[raw] || raw || "Value";
+	},
+
 	renderInspector() {
 		const row = this.rows[this.inspectedIndex];
 		if (!row) return;
 		const d = row.detail || {};
+		const fieldLabel = this.prettyFieldName(d.fieldName);
 
 		document.getElementById("aa-insp-pos").textContent =
 			`Row ${this.inspectedIndex + 1} of ${this.rows.length}`;
@@ -448,7 +460,7 @@ var AutoAttachResults = {
 			toggleBtn.hidden = false;
 			toggleBtn.disabled = true;
 			toggleBtn.className = "";
-			toggleBtn.textContent = "Reported Only (Not Actionable)";
+			toggleBtn.textContent = "Reported Only (Manual Review)";
 		}
 		else {
 			toggleBtn.hidden = false;
@@ -462,6 +474,7 @@ var AutoAttachResults = {
 		// Left Card: Source / PDF Evidence
 		const left = document.getElementById("aa-insp-left");
 		left.textContent = "";
+		left.scrollTop = 0;
 		left.appendChild(this.el("div", "aa-insp-heading",
 			(this.spec.columns && this.spec.columns.left) || "Source / Evidence"));
 		left.appendChild(this.el("div", "aa-insp-title",
@@ -479,8 +492,8 @@ var AutoAttachResults = {
 				`${Math.round(row.score * 100)}% (${row.score.toFixed(2)})`
 				+ (typeof row.margin === "number" ? ` · Margin +${row.margin.toFixed(2)}` : ""));
 		}
-		if (row.left && row.left.note) {
-			this.addKV(leftKV, "Evidence", row.left.note);
+		if (d.kind === "match" && row.left && row.left.note) {
+			this.addKV(leftKV, "Match Evidence", row.left.note);
 		}
 		if (d.filePath) {
 			this.addKV(leftKV, "File Path", d.filePath);
@@ -501,8 +514,9 @@ var AutoAttachResults = {
 
 		if (d.currentValue) {
 			left.appendChild(this.el("div", "aa-insp-heading",
-				`Current ${d.fieldName || "Value"} in Zotero`));
-			left.appendChild(this.el("div", "aa-insp-text", d.currentValue));
+				`Current ${fieldLabel} in Zotero`));
+			const isShort = String(d.currentValue).length < 120 && !String(d.currentValue).includes("\n");
+			left.appendChild(this.el("div", "aa-insp-text" + (isShort ? " compact" : ""), d.currentValue));
 		}
 
 		if (d.pdfText) {
@@ -514,6 +528,7 @@ var AutoAttachResults = {
 		// Right Card: Target Zotero Item & Candidate Switcher / Proposed Fix
 		const right = document.getElementById("aa-insp-right");
 		right.textContent = "";
+		right.scrollTop = 0;
 		right.appendChild(this.el("div", "aa-insp-heading",
 			(this.spec.columns && this.spec.columns.right) || "Target Item / Proposed Action"));
 		right.appendChild(this.el("div", "aa-insp-title",
@@ -531,14 +546,15 @@ var AutoAttachResults = {
 			this.addKV(rightKV, "Zotero Key", d.itemKey);
 		}
 		if (row.right && row.right.note && !d.proposedValue) {
-			this.addKV(rightKV, "Details", row.right.note);
+			this.addKV(rightKV, "Summary", row.right.note);
 		}
 		right.appendChild(rightKV);
 
 		if (d.proposedValue) {
 			right.appendChild(this.el("div", "aa-insp-heading",
-				`Proposed ${d.fieldName || "Value"}`));
-			right.appendChild(this.el("div", "aa-insp-text", d.proposedValue));
+				`Proposed ${fieldLabel}`));
+			const isShort = String(d.proposedValue).length < 120 && !String(d.proposedValue).includes("\n");
+			right.appendChild(this.el("div", "aa-insp-text" + (isShort ? " compact" : ""), d.proposedValue));
 		}
 
 		if (d.alternatives && d.alternatives.length > 0) {

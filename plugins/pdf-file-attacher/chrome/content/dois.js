@@ -459,21 +459,14 @@ Zotero.AutoAttach.DOIs = {
 			}
 		}
 		if (unchecked) {
-			notes.push(`${unchecked} could not be looked up at all and ${unchecked === 1
-				? "is" : "are"} listed separately — not checked is not the same as `
-				+ "having no DOI");
+			notes.push(`${unchecked} item${unchecked === 1 ? "" : "s"} could not be checked due to a network error`);
 		}
 		if (hadDOI) {
-			notes.push(`${hadDOI} selected item${hadDOI === 1 ? "" : "s"} already `
-				+ `had a DOI and ${hadDOI === 1 ? "was" : "were"} skipped`);
+			notes.push(`${hadDOI} selected item${hadDOI === 1 ? "" : "s"} already had a DOI and ${hadDOI === 1 ? "was" : "were"} skipped`);
 		}
 		if (uncertain) {
-			notes.push(`${uncertain} ${uncertain === 1 ? "is" : "are"} offered but `
-				+ "unticked — the title matched, but not everything could be "
-				+ "corroborated. Read the returned title before accepting");
+			notes.push(`${uncertain} probable match${uncertain === 1 ? " is" : "es are"} left unticked — click Inspect to verify the returned title before accepting`);
 		}
-		notes.push("A wrong DOI is worse than none, so anything a returned author "
-			+ "or year contradicted was discarded rather than shown");
 
 		const accepted = await AA.present(window, {
 			spec: {

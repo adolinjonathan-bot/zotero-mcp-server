@@ -30,6 +30,8 @@
 
 Zotero.AutoAttach.Language = {
 
+	get AA() { return Zotero.AutoAttach; },
+
 	/* ISO 639-1, because that is what CSL consumes. */
 	NAMES: {
 		en: "English", fr: "French", pt: "Portuguese", es: "Spanish",
@@ -206,7 +208,9 @@ Zotero.AutoAttach.Language = {
 		return out;
 	},
 
-	MIN_CONFIDENCE: 0.06,
+	// Normal prose is 25-40% function words; affiliation blocks and tables sit
+	// below 15% and should not be guessed on.
+	MIN_CONFIDENCE: 0.15,
 	/* A minority language has to hold this much of the text to count as a real
 	   second language rather than a quotation or a reference list. */
 	MIXED_AT: 0.25,
@@ -214,7 +218,7 @@ Zotero.AutoAttach.Language = {
 	/*
 	 * The whole document.
 	 *
-	 *   { code, name, confidence, mixed, others: [{code, share}], chunks }
+	 *   { code, name, confidence, dominance, mixed, others: [{code, share}], chunks }
 	 *
 	 * `code` is the body language: chunks are weighted by length, so the body
 	 * outvotes an abstract in another language without either needing to be
@@ -244,17 +248,226 @@ Zotero.AutoAttach.Language = {
 			.map(([c, w]) => ({ code: c, name: this.name(c), share: w / scored }))
 			.filter(o => o.share >= this.MIXED_AT);
 
+		const rawDensity = sumScore / scored;
+		const dominance = share / scored;
+		// Normalize function-word density (~0.32 in clean prose) into a [0, 1]
+		// confidence score so UI badges show 0.95-1.00 on unambiguous prose
+		// instead of the raw 0.30-0.38 stopword ratio.
+		const normConfidence = Math.min(1, Math.round(Math.min(1, rawDensity / 0.30) * dominance * 100) / 100);
+
 		return {
 			code,
 			name: this.name(code),
-			confidence: sumScore / scored,
-			// Only the share of text actually classified counts toward the
-			// verdict; tables and reference lists score near zero everywhere and
-			// would otherwise dilute an unambiguous document into uncertainty.
-			dominance: share / scored,
+			confidence: normConfidence,
+			rawDensity,
+			dominance,
 			mixed: others.length > 0,
 			others,
 			chunks: chunks.length,
 		};
+	},
+
+	// ------------------------------------------------------------ command ---
+
+	async run(window) {
+		const AA = this.AA;
+		const V = AA.Verify;
+		const items = AA.resolveTargetItems(window);
+		if (!items.length) return;
+
+		const pw = new Zotero.ProgressWindow({ closeOnClick: false });
+		pw.changeHeadline("AutoAttach: checking PDF languages for " + items.length + " items");
+		const progress = new pw.ItemProgress("", "Starting…");
+		pw.show();
+
+		const findings = [];
+		let withPdf = 0, englishCount = 0, nonEnglishCount = 0, unreadable = 0;
+		try {
+			for (let n = 0; n < items.length; n++) {
+				const item = items[n];
+				progress.setText((n + 1) + " / " + items.length);
+				progress.setProgress(Math.round(((n + 1) / items.length) * 100));
+
+				const { text, path, pdfLang } = await V.pdfTextFor(item);
+				if (!path) continue;
+				withPdf++;
+				if (text.trim().length < 50) {
+					unreadable++;
+					continue;
+				}
+
+				const got = this.detect(text);
+				if (!got.code) continue;
+
+				if (got.code === "en" && !got.mixed) englishCount++;
+				else nonEnglishCount++;
+
+				const rawLang = item.getField("language") || "";
+				const have = this.normalise(rawLang);
+				const title = item.getField("title") || "(untitled)";
+				const author = (item.getCreators()[0] || {}).lastName || "";
+				const doi = item.getField("DOI") || "";
+				const pct = x => Math.round(x * 100) + "%";
+
+				// 1. Flag non-English PDFs prominently so English-only reviews can spot them,
+				//    and offer to fill or update Zotero's Language field if needed.
+				if (!have) {
+					findings.push({
+						kind: got.code === "en" ? "lang-fill-en" : "lang-fill-non-en",
+						score: got.confidence,
+						needsLook: got.code !== "en",
+						itemID: item.id,
+						itemKey: item.key,
+						libraryID: item.libraryID,
+						itemTitle: title,
+						itemAuthor: author,
+						itemDOI: doi,
+						filePath: path,
+						pdfText: text.trim().slice(0, 3500),
+						currentValue: "(blank)",
+						value: got.code,
+						field: "language",
+						label: got.code === "en"
+							? `PDF is in English — fill blank Language field ("en")`
+							: `Non-English PDF detected: ${got.name} (${got.code}) — Language field is blank`,
+						detail: got.code === "en"
+							? `Detected ${got.name} (${pct(got.dominance)} of text)`
+							: `⚠ Written in ${got.name} (${pct(got.dominance)} of text)`
+								+ (got.mixed ? `; also contains ${got.others.map(o => o.name).join(", ")}` : ""),
+					});
+				}
+				else if (have !== got.code) {
+					findings.push({
+						kind: "lang-mismatch",
+						score: got.confidence,
+						needsLook: true,
+						itemID: item.id,
+						itemKey: item.key,
+						libraryID: item.libraryID,
+						itemTitle: title,
+						itemAuthor: author,
+						itemDOI: doi,
+						filePath: path,
+						pdfText: text.trim().slice(0, 3500),
+						currentValue: `${this.name(have)} (${rawLang})`,
+						value: got.code,
+						field: "language",
+						label: `Language mismatch: recorded as ${this.name(have)}, but PDF is in ${got.name}`,
+						detail: `⚠ PDF text is ${pct(got.dominance)} ${got.name} — update Language field to "${got.code}" or check if the wrong PDF is attached`,
+					});
+				}
+				else if (got.code !== "en" || got.mixed) {
+					// Already recorded as non-English (or mixed), but surface it as a
+					// read-only notice so the user can see all non-English papers in one place.
+					findings.push({
+						kind: "lang-non-en-info",
+						readOnly: true,
+						score: got.confidence,
+						itemID: item.id,
+						itemKey: item.key,
+						libraryID: item.libraryID,
+						itemTitle: title,
+						itemAuthor: author,
+						itemDOI: doi,
+						filePath: path,
+						pdfText: text.trim().slice(0, 3500),
+						currentValue: `${this.name(have)} (${rawLang})`,
+						value: "",
+						field: "language",
+						label: got.mixed
+							? `Mixed-language PDF — primarily ${got.name} (${got.code})`
+							: `Non-English PDF — ${got.name} (${got.code}, already recorded)`,
+						detail: got.mixed
+							? `Contains ${got.others.map(o => `${pct(o.share)} ${o.name}`).join(", ")} alongside ${pct(got.dominance)} ${got.name}`
+							: `Language field is already set to "${rawLang}" — flagged for English-only screening`,
+					});
+				}
+			}
+			await AA.saveCache();
+		}
+		finally {
+			try { pw.close(); } catch (e) { /* already closed */ }
+		}
+
+		if (!withPdf) {
+			Services.prompt.alert(window, "AutoAttach",
+				"None of the selected items have an attached PDF to check.");
+			return;
+		}
+
+		if (!findings.length) {
+			Services.prompt.alert(window, "AutoAttach",
+				`Checked ${withPdf} attached PDF${withPdf === 1 ? "" : "s"}.\n\n`
+				+ `All ${englishCount} readable PDF${englishCount === 1 ? " is" : "s are"} in English and already have "en" recorded in the Language field.`);
+			return;
+		}
+
+		const rank = {
+			"lang-mismatch": 0,
+			"lang-fill-non-en": 1,
+			"lang-non-en-info": 2,
+			"lang-fill-en": 3,
+		};
+		findings.sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
+
+		const fixable = findings.filter(f => !f.readOnly).length;
+		const notes = [
+			`${englishCount} English PDF${englishCount === 1 ? "" : "s"}, ${nonEnglishCount} Non-English or mixed-language PDF${nonEnglishCount === 1 ? "" : "s"}`,
+		];
+		if (nonEnglishCount > 0) {
+			notes.push(`⚠ ${nonEnglishCount} non-English PDF${nonEnglishCount === 1 ? " is" : "s are"} highlighted at the top for review`);
+		}
+		if (unreadable > 0) {
+			notes.push(`${unreadable} PDF${unreadable === 1 ? " had" : "s had"} no selectable text (scanned image)`);
+		}
+
+		const accepted = await AA.present(window, {
+			spec: {
+				title: "AutoAttach — check PDF languages",
+				verb: "Update Language",
+				autoLabel: "Confirmed English only",
+				summary: `Checked ${withPdf} attached PDF${withPdf === 1 ? "" : "s"} — ${englishCount} English, ${nonEnglishCount} Non-English`
+					+ (fixable ? ` (${fixable} Language field${fixable === 1 ? "" : "s"} to update)` : ""),
+				notes,
+				columns: { left: "Item", right: "Detected Language & Status" },
+				legend: "non-English or mismatch",
+			},
+			rows: findings.map((f, i) => ({
+				ref: i,
+				readOnly: !!f.readOnly,
+				checked: !f.readOnly && !f.needsLook,
+				auto: !f.readOnly && !f.needsLook,
+				ambiguous: !!f.needsLook,
+				score: f.score,
+				left: {
+					name: f.itemTitle,
+					note: f.itemAuthor,
+				},
+				right: {
+					name: f.label,
+					note: f.detail,
+				},
+				detail: {
+					kind: "language",
+					filePath: f.filePath,
+					pdfText: f.pdfText,
+					itemID: f.itemID,
+					itemKey: f.itemKey,
+					itemTitle: f.itemTitle,
+					itemAuthor: f.itemAuthor,
+					itemDOI: f.itemDOI,
+					fieldName: "Language",
+					currentValue: f.currentValue,
+					proposedValue: f.value ? `${this.name(f.value)} (${f.value})` : "",
+				},
+			})),
+		});
+
+		const chosen = (accepted || []).map(i => findings[i]);
+		if (!chosen.length) return;
+
+		const { ok, failed } = await V.apply(window, chosen);
+		AA.finished(`Updated Language field on ${ok} item${ok === 1 ? "" : "s"}`
+			+ (failed ? `, ${failed} failed` : ""));
 	},
 };

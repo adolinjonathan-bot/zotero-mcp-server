@@ -220,16 +220,12 @@ Zotero.AutoAttach.Retractions = {
 
 		const notes = [];
 		if (clean) {
-			notes.push(`${clean} item${clean === 1 ? "" : "s"} checked out clean and `
-				+ `${clean === 1 ? "is" : "are"} not listed`);
+			notes.push(`${clean} item${clean === 1 ? " is" : "s are"} clean (not retracted)`);
 		}
 		if (unknown) {
-			notes.push(`${unknown} could not be checked and ${unknown === 1 ? "is" : "are"} `
-				+ "listed so they can be followed up by hand — an unchecked item is "
-				+ "not a clean one");
+			notes.push(`${unknown} item${unknown === 1 ? "" : "s"} had no DOI or could not be verified in OpenAlex`);
 		}
-		notes.push("Tagging is the only change offered; what to do about a "
-			+ "retraction is your call");
+		notes.push("Accepted rows are tagged RETRACTED in Zotero; items are never deleted");
 
 		const accepted = await AA.present(window, {
 			spec: {
@@ -255,6 +251,17 @@ Zotero.AutoAttach.Retractions = {
 				auto: f.action === "tag",
 				left: { name: f.itemTitle || "(untitled)", note: f.itemAuthor },
 				right: { name: f.label, note: f.detail },
+				detail: {
+					kind: "retractions",
+					itemID: f.itemID,
+					itemKey: f.itemKey,
+					itemTitle: f.itemTitle,
+					itemAuthor: f.itemAuthor,
+					itemDOI: f.doi || "",
+					fieldName: "Tag",
+					currentValue: f.action === "tag" ? "(not tagged)" : f.label,
+					proposedValue: f.action === "tag" ? this.TAG : "",
+				},
 			})),
 		});
 

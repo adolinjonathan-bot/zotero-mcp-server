@@ -6,9 +6,9 @@ agent loads on demand.
 
 | Skill | Status | Description |
 | --- | --- | --- |
-| `literature-review` | planned | Screening, inclusion/exclusion decisions, and PRISMA-style record accounting |
-| `document-analysis` | planned | Extracting structured data from papers - population, intervention, outcome |
-| `research-assistant` | planned | General search, summarise and cite workflow over a Zotero library |
+| [`literature-review`](literature-review/SKILL.md) | **ready** | Deduplication, screening, inclusion/exclusion decisions, and PRISMA-style record accounting |
+| [`document-analysis`](document-analysis/SKILL.md) | **ready** | Extracting structured data from papers - population, intervention, outcome, with verbatim quotes |
+| [`research-assistant`](research-assistant/SKILL.md) | **ready** | General search, synthesis, schema-checked filing, and CSL citation workflow over a Zotero library |
 
 ## Note
 

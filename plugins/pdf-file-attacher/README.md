@@ -3,7 +3,7 @@
 A Zotero plugin that attaches downloaded PDFs to the items you already have —
 by matching **what is inside the file**, not what it happens to be named.
 
-Requires Zotero 7 or later; developed and tested against Zotero 9.
+Requires Zotero 7 or later; developed and tested against Zotero 9 and 10.
 
 Existing tools compare your filename to the item title. That fails on
 `1-s2.0-S0140673623.pdf`, on `download (3).pdf`, and on any title you had to
@@ -406,7 +406,7 @@ node scripts/set-owner.mjs your-username/zotero-toolkit
 
 ## Zotero version compatibility
 
-`manifest.json` declares `strict_min_version` 7.0 and `strict_max_version` 9.*.
+`manifest.json` declares `strict_min_version` 7.0 and `strict_max_version` 10.*.
 Zotero enforces that range on release builds — install fails outright with
 "may be incompatible with this version of Zotero" if your Zotero is outside it,
 regardless of whether the code would actually work.

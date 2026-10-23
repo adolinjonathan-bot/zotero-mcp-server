@@ -15,7 +15,7 @@
       "id": "autoattach@adolinjonathan-bot.github.io",
       "update_url": "https://github.com/adolinjonathan-bot/zotero-toolkit/releases/download/pdf-file-attacher-update/update.json",
       "strict_min_version": "7.0",
-      "strict_max_version": "9.*"
+      "strict_max_version": "10.*"
     }
   }
 }

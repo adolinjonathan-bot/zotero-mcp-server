@@ -71,9 +71,8 @@ Zotero.AutoAttach = {
 				id: "verify",
 				menu: "item",
 				label: "AutoAttach: Check Titles & Abstracts…",
-				// The authority half of this check needs Crossref and Europe
-				// PMC and is not built yet. Everything here reads the item's
-				// own fields and its own PDF, so it stays local.
+				// Reads the item's own fields and its own attached PDF, so this
+				// check stays local; the online publisher check is `authority`.
 				online: false,
 				run: w => this.Verify.run(w),
 			},
@@ -794,7 +793,26 @@ Zotero.AutoAttach = {
 			notes.push("author " + cand.firstAuthor);
 		}
 		if (notes.length) reason += " + " + notes.join(", ");
-		return { score: Math.min(base, 0.99), kind: "title", reason };
+
+		/*
+		 * If both the PDF and the item carry a primary DOI and they disagree,
+		 * a title match must never be silently auto-ticked: either the file is
+		 * a different paper (e.g. a commentary, erratum or sibling study) or
+		 * the item's recorded DOI is wrong.
+		 */
+		const primaryPdfDOI = sig.dois && sig.dois.length
+			&& sig.dois[0].where !== "reference list"
+			? sig.dois[0].doi : "";
+		const doiConflict = cand._flatDOI && primaryPdfDOI
+			&& this.flatDOI(primaryPdfDOI) !== cand._flatDOI
+			? primaryPdfDOI : "";
+
+		return {
+			score: Math.min(base, 0.99),
+			kind: "title",
+			reason,
+			...(doiConflict ? { doiConflict } : {}),
+		};
 	},
 
 	// ---------------------------------------------------------- candidates ---
@@ -989,25 +1007,88 @@ Zotero.AutoAttach = {
 		const byFile = new Map(), byItem = new Map();
 		for (let i = 0; i < sigs.length; i++) {
 			for (let j = 0; j < candidates.length; j++) {
-				const { score, kind, reason } = this.scorePair(sigs[i], candidates[j]);
+				const { score, kind, reason, doiConflict } = this.scorePair(sigs[i], candidates[j]);
 				if (score <= 0) continue;
 				// Rivals are tracked below the review threshold too. A winner at
 				// 0.57 with a 0.56 runner-up is the most dangerous shape there
 				// is, and dropping the rival early would hide exactly that.
 				this.noteRival(byFile, i, score, j);
 				this.noteRival(byItem, j, score, i);
-				if (score >= reviewT) pairs.push({ score, kind, i, j, reason });
+				if (score >= reviewT) {
+					pairs.push({ score, kind, i, j, reason, doiConflict: doiConflict || "" });
+				}
 			}
 		}
 		pairs.sort((a, b) => b.score - a.score);
 
+		const pairMap = new Map();
+		for (const p of pairs) pairMap.set(p.i + ":" + p.j, p);
+
 		const usedFile = new Set(), usedItem = new Set();
-		const matched = [];
+		const chosen = [];
 		for (const p of pairs) {
 			if (usedFile.has(p.i) || usedItem.has(p.j)) continue;
 			usedFile.add(p.i);
 			usedItem.add(p.j);
+			chosen.push(p);
+		}
 
+		/*
+		 * Greedy assignment is a 1/2-approximation: if File A scores 0.90->X
+		 * and 0.89->Y while File B scores 0.88->X and nothing else, greedy
+		 * takes A->X and strands B. A pass of augmenting and 2-opt swaps
+		 * recovers the optimal A->Y + B->X assignment.
+		 */
+		let improved = true;
+		while (improved) {
+			improved = false;
+			// 1. Unmatched file u takes j from matched file i, while i moves to unmatched item k.
+			for (let u = 0; u < sigs.length; u++) {
+				if (usedFile.has(u)) continue;
+				let bestGain = 1e-9, bestIdx = -1, bestUJ = null, bestIK = null;
+				for (let idx = 0; idx < chosen.length; idx++) {
+					const cur = chosen[idx];
+					const pUJ = pairMap.get(u + ":" + cur.j);
+					if (!pUJ) continue;
+					for (let k = 0; k < candidates.length; k++) {
+						if (usedItem.has(k)) continue;
+						const pIK = pairMap.get(cur.i + ":" + k);
+						if (!pIK) continue;
+						const gain = pUJ.score + pIK.score - cur.score;
+						if (gain > bestGain) {
+							bestGain = gain;
+							bestIdx = idx;
+							bestUJ = pUJ;
+							bestIK = pIK;
+						}
+					}
+				}
+				if (bestIdx >= 0) {
+					usedFile.add(u);
+					usedItem.add(bestIK.j);
+					chosen[bestIdx] = bestIK;
+					chosen.push(bestUJ);
+					improved = true;
+				}
+			}
+			// 2. Two matched files swap items if the crossed pairs score higher.
+			for (let a = 0; a < chosen.length; a++) {
+				for (let b = a + 1; b < chosen.length; b++) {
+					const pA = chosen[a], pB = chosen[b];
+					const cross1 = pairMap.get(pA.i + ":" + pB.j);
+					const cross2 = pairMap.get(pB.i + ":" + pA.j);
+					if (cross1 && cross2
+						&& cross1.score + cross2.score > pA.score + pB.score + 1e-9) {
+						chosen[a] = cross1;
+						chosen[b] = cross2;
+						improved = true;
+					}
+				}
+			}
+		}
+
+		const matched = [];
+		for (const p of chosen) {
 			/*
 			 * How much better this pairing is than the next best thing either
 			 * side could have had. A 0.86 whose runner-up is 0.85 is a coin
@@ -1029,8 +1110,13 @@ Zotero.AutoAttach = {
 			 * not. Applying the rule there produced false alarms on exactly the
 			 * matches that deserve the most confidence. Two similar *titles*,
 			 * though, are the real hazard, and those stay flagged.
+			 *
+			 * A primary-DOI disagreement between the PDF and the item also
+			 * forces review, however strong the title match.
 			 */
-			const ambiguous = p.kind !== "id" && margin < minMargin;
+			const doiConflict = p.doiConflict || "";
+			const tightMargin = p.kind !== "id" && margin < minMargin;
+			const ambiguous = tightMargin || !!doiConflict;
 
 			matched.push({
 				fileIndex: p.i,
@@ -1041,16 +1127,17 @@ Zotero.AutoAttach = {
 				itemTitle: candidates[p.j].title,
 				itemAuthor: candidates[p.j].firstAuthor,
 				itemYear: candidates[p.j].year,
+				itemDOI: candidates[p.j].doi || "",
 				score: Math.round(p.score * 100) / 100,
 				margin: Math.round(margin * 100) / 100,
-				rivalTitle: ambiguous && byFile.get(p.i) && byFile.get(p.i).k1 !== p.j
+				rivalTitle: tightMargin && byFile.get(p.i) && byFile.get(p.i).k1 !== p.j
 					&& candidates[byFile.get(p.i).k1]
 					? candidates[byFile.get(p.i).k1].title : "",
+				doiConflict,
 				ambiguous,
 				reason: p.reason,
-				// A tight margin withholds the tick even from a high score.
-				// Being nearly certain which item this is beats being confident
-				// about a title that two items happen to share.
+				// A tight margin or conflicting DOI withholds the tick even
+				// from a high score.
 				auto: p.score >= autoT && !ambiguous,
 				checked: p.score >= autoT && !ambiguous,
 			});
@@ -1179,10 +1266,15 @@ Zotero.AutoAttach = {
 				+ `${counts.unreadable === 1 ? "" : "s"} had no readable text `
 				+ "and could only be matched on filename (scanned? needs OCR)");
 		}
-		const tight = plan.filter(r => r.ambiguous).length;
+		const tight = plan.filter(r => r.ambiguous && !r.doiConflict).length;
 		if (tight) {
 			notes.push(`${tight} row${tight === 1 ? " was" : "s were"} left `
 				+ "unticked because a second item scored almost as well");
+		}
+		const conflicts = plan.filter(r => r.doiConflict).length;
+		if (conflicts) {
+			notes.push(`${conflicts} row${conflicts === 1 ? " was" : "s were"} left `
+				+ "unticked because the PDF's DOI disagrees with the item's DOI");
 		}
 
 		const accepted = await this.present(window, {
@@ -1207,11 +1299,13 @@ Zotero.AutoAttach = {
 				left: {
 					name: r.filename,
 					note: r.reason,
-					warn: r.ambiguous
-						? (r.rivalTitle
-							? "Close call — also matches: " + r.rivalTitle
-							: "Close call — another candidate scored almost the same")
-						: "",
+					warn: r.doiConflict
+						? `DOI conflict — PDF states ${r.doiConflict}, item has ${r.itemDOI || "another DOI"}`
+						: r.ambiguous
+							? (r.rivalTitle
+								? "Close call — also matches: " + r.rivalTitle
+								: "Close call — another candidate scored almost the same")
+							: "",
 				},
 				right: {
 					name: r.itemTitle,

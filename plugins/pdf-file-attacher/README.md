@@ -369,7 +369,7 @@ Produces `build/autoattach-<version>.xpi` and `build/update.json`. No
 dependencies.
 
 To install a local build: Zotero → **Tools → Plugins** → gear → **Install Plugin
-From File…** → pick `build/autoattach-0.1.0.xpi`. To see what it is doing, turn
+From File…** → pick `build/autoattach-1.1.0.xpi`. To see what it is doing, turn
 on **Help → Debug Output Logging → Enable**, then **View Output**; every message
 is prefixed `AutoAttach:`. Errors also land in **Tools → Developer → Error
 Console**.
@@ -393,14 +393,15 @@ You can also point the script at a fixture built from your own library, in the
 same `{ candidates: [...], sigs: [...] }` shape. Those contain real document
 text, so `test/fixtures.local.json` is gitignored — keep it that way.
 
-To release: bump `version` in `manifest.json`, then push a matching tag
-(`v0.1.0`). CI builds the XPI, publishes the release, and refreshes the
-auto-update manifest.
+To release: bump `version` in `manifest.json`, commit and push to `main`, then
+either push a matching tag (`pdf-file-attacher-v1.1.0`) so GitHub Actions
+publishes the release and refreshes `update.json`, or run
+`npm run release:plugin` from the repository root to publish locally.
 
 If you forked this, stamp your repo into the update URLs first:
 
 ```bash
-node scripts/set-owner.mjs your-username/zotero-autoattach
+node scripts/set-owner.mjs your-username/zotero-toolkit
 ```
 
 ## Zotero version compatibility
@@ -419,4 +420,4 @@ for.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](../../LICENSE).

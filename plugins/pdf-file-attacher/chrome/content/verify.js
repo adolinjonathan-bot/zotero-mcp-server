@@ -19,8 +19,7 @@
  * tell which, so guessing would be worse than saying so.
  *
  * The authority half of the check - comparing against Crossref, Europe PMC and
- * OpenAlex - is deliberately not here. It needs the network, and this ships
- * without it.
+ * OpenAlex - lives in authority.js so this command stays completely offline.
  */
 
 Zotero.AutoAttach.Verify = {
@@ -543,6 +542,7 @@ Zotero.AutoAttach.Verify = {
 				for (const f of findingsFor) {
 					findings.push(Object.assign(f, {
 						itemID: item.id,
+						itemKey: item.key,
 						itemTitle: title,
 						itemAuthor: (item.getCreators()[0] || {}).lastName || "",
 					}));

@@ -153,4 +153,94 @@ console.log(`  tick wrong ${tickWrong}`);
 console.log(`  decoy hit  ${decoy}`);
 if (problems.length) console.log("\n" + problems.slice(0, 20).join("\n"));
 
-process.exit(disagree + missing + tickWrong + decoy === 0 ? 0 : 1);
+// --- targeted checks for DOI conflict guard and optimal assignment swap ----
+let unitFailures = 0;
+function assert(name, cond, detail = "") {
+	if (cond) {
+		console.log(`  ok    ${name}`);
+	} else {
+		unitFailures++;
+		console.error(`  FAIL  ${name}${detail ? " -- " + detail : ""}`);
+	}
+}
+console.log("\nadditional matcher invariants:");
+
+// 1. DOI conflict guard: same title, different primary DOIs -> offered unticked with doiConflict set
+{
+	const conflictPlan = AA.buildPlan(
+		[{
+			path: "/d/commentary.pdf",
+			filename: "commentary.pdf",
+			metaTitle: "",
+			doi: "10.1000/commentary-99",
+			arxiv: "",
+			text: "Journal of Health\n2023\nSmith\ndoi:10.1000/commentary-99\nClimate resilience in coastal clinics: a longitudinal cohort study",
+		}],
+		[{
+			id: 1,
+			key: "CONF1111",
+			title: "Climate resilience in coastal clinics: a longitudinal cohort study",
+			doi: "10.1000/original-01",
+			url: "",
+			extra: "",
+			year: "2023",
+			firstAuthor: "Smith",
+		}]
+	);
+	assert("DOI conflict row is still surfaced for review", conflictPlan.length === 1);
+	assert("DOI conflict row carries doiConflict", conflictPlan[0]?.doiConflict === "10.1000/commentary-99", JSON.stringify(conflictPlan[0]));
+	assert("DOI conflict row is never pre-ticked despite 0.99 title score", conflictPlan[0]?.checked === false && conflictPlan[0]?.auto === false && conflictPlan[0]?.ambiguous === true);
+}
+
+// 2. Augmenting swap: File A matches X (0.99) and Y (0.92); File B only matches X (0.92).
+// Greedy would give X to A and strand B (total 0.99). Optimal gives Y to A and X to B (total 1.84).
+{
+	const swapPlan = AA.buildPlan(
+		[
+			{
+				path: "/d/fileA.pdf",
+				filename: "fileA.pdf",
+				metaTitle: "",
+				doi: "",
+				arxiv: "",
+				text: "2022\nMensah\nDigital microfinance adoption among rural women entrepreneurs in northern Ghana\n\nAlso discusses: Agricultural extension services and smallholder yield gaps in eastern Uganda",
+			},
+			{
+				path: "/d/fileB.pdf",
+				filename: "fileB.pdf",
+				metaTitle: "",
+				doi: "",
+				arxiv: "",
+				text: "Digital microfinance adoption among rural women entrepreneurs in northern Ghana",
+			},
+		],
+		[
+			{
+				id: 10,
+				key: "ITEM_X",
+				title: "Digital microfinance adoption among rural women entrepreneurs in northern Ghana",
+				doi: "",
+				url: "",
+				extra: "",
+				year: "2022",
+				firstAuthor: "Mensah",
+			},
+			{
+				id: 20,
+				key: "ITEM_Y",
+				title: "Agricultural extension services and smallholder yield gaps in eastern Uganda",
+				doi: "",
+				url: "",
+				extra: "",
+				year: "2020",
+				firstAuthor: "Okello",
+			},
+		]
+	);
+	const byFile = new Map(swapPlan.map(r => [r.filename, r.itemKey]));
+	assert("optimal swap matches both files instead of stranding fileB",
+		swapPlan.length === 2 && byFile.get("fileA.pdf") === "ITEM_Y" && byFile.get("fileB.pdf") === "ITEM_X",
+		JSON.stringify([...byFile.entries()]));
+}
+
+process.exit(disagree + missing + tickWrong + decoy + unitFailures === 0 ? 0 : 1);

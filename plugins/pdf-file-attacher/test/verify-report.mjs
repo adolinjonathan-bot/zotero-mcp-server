@@ -130,6 +130,8 @@ check("a title starting with a dash is defused inside a report",
 	csv.includes(",'-A baseline survey,"), true);
 check("read-only findings are labelled as reported, not as declined",
 	/^reported,conflict-abstract/m.test(csv), true);
+check("verify report preserves item_key on each row",
+	/^reported,conflict-abstract,ABCD1234,/m.test(csv) && /^declined,dirty,EFGH5678,/m.test(csv), true);
 check("a fixable finding that was not accepted reads as declined",
 	/^declined,dirty,/m.test(csv), true);
 

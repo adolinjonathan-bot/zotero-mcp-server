@@ -1,26 +1,16 @@
 /*
- * AutoAttach - shared review dialog.
- *
- * Renders a generic plan: rows with a score, a margin, a left side (usually the
- * evidence) and a right side (usually the target), plus whatever the caller
- * wants said in the header. It knows nothing about PDFs, DOIs or abstracts, so
- * every command can end here without the dialog growing a branch per command.
+ * AutoAttach - shared review dialog & Further Review Inspector.
  *
  * Contract - window.arguments[0]:
  *   Zotero    the opener's instance, because a dialog scope has no global one
  *   spec      { title, verb, summary, notes[], columns:{left,right},
  *               legend, showScore }
  *   rows      [ { ref, checked, auto, ambiguous, readOnly, score, margin,
- *                 left:{name,note,warn}, right:{name,note} } ]
- *
- * A readOnly row is a finding rather than a proposal - something worth knowing
- * that the plugin will not act on, like an abstract that disagrees with its own
- * PDF. It renders without a checkbox and can never be selected, so "reported"
- * and "about to be changed" are never the same gesture.
+ *                 left:{name,note,warn}, right:{name,note}, detail:{} } ]
  *   network   { sources:[...], requests:N } on runs that went online
+ *   actions   { openFile(p), revealFile(p), selectItem(id) }
  *   accepted  written back: the `ref` of every ticked row, or null on cancel
- *   loaded    written back: proof the document ran, so the caller can tell
- *             "user cancelled" from "never rendered"
+ *   loaded    written back: proof the document ran
  */
 
 var AutoAttachResults = {
@@ -29,13 +19,10 @@ var AutoAttachResults = {
 	rows: null,
 	activeFilter: "all",
 	searchQuery: "",
+	inspectorOpen: false,
+	inspectedIndex: 0,
 	done: false,
 
-	/*
-	 * A dialog opened with openDialog gets its own scope; the host application
-	 * is not a global there. The opener passes its own reference in through
-	 * arguments. Logging must never be able to throw.
-	 */
 	log(msg) {
 		try {
 			const Z = window.arguments && window.arguments[0]
@@ -91,7 +78,6 @@ var AutoAttachResults = {
 		document.getElementById("aa-sub").textContent =
 			"Nothing is written until you press " + (spec.verb || "OK") + ".";
 
-		// Render notes as clean visual chips under the summary.
 		const notesBox = document.getElementById("aa-notes");
 		if (notesBox) {
 			notesBox.textContent = "";
@@ -114,6 +100,23 @@ var AutoAttachResults = {
 		}
 		else {
 			roTab.hidden = true;
+		}
+
+		const openInspBtn = document.getElementById("aa-open-inspector");
+		if (openInspBtn) {
+			const flaggedTotal = reviewCount + readOnlyCount;
+			openInspBtn.textContent = flaggedTotal > 0
+				? `Further Review (${flaggedTotal} flagged) ▸`
+				: "Further Review ▸";
+			openInspBtn.addEventListener("click", () => {
+				if (this.inspectorOpen) {
+					this.closeInspector();
+				}
+				else {
+					const firstFlagged = rows.findIndex(r => !r.auto || r.ambiguous || r.readOnly);
+					this.openInspector(firstFlagged >= 0 ? firstFlagged : 0);
+				}
+			});
 		}
 
 		for (const tab of document.querySelectorAll(".aa-tab")) {
@@ -143,18 +146,14 @@ var AutoAttachResults = {
 			document.getElementById("aa-scroll").classList.add("no-score");
 		}
 
-		// Nothing below the high-confidence bar means the legend is noise.
 		const legend = document.getElementById("aa-legend");
 		if (autoCount === rows.length) legend.hidden = true;
 		else legend.lastChild.textContent = spec.legend || "needs a look";
 
-		// With nothing pre-ticked there is no "high confidence" subset to
-		// restore, so the button would be a no-op that looks like a bug.
 		if (!autoCount) document.getElementById("aa-auto").hidden = true;
 		else document.getElementById("aa-auto").textContent =
 			spec.autoLabel || "High confidence only";
 
-		// Nothing to tick at all: this is a report, not a proposal.
 		if (!rows.some(r => !r.readOnly)) {
 			for (const id of ["aa-all", "aa-none", "aa-auto", "aa-ok"]) {
 				document.getElementById(id).hidden = true;
@@ -163,14 +162,7 @@ var AutoAttachResults = {
 		}
 
 		this.showNetworkUse();
-
-		const scroll = document.getElementById("aa-scroll");
-		rows.forEach((row, i) => scroll.appendChild(this.buildRow(row, i)));
-
-		const emptyMsg = this.el("div", "aa-empty", "No rows match the current filter.");
-		emptyMsg.id = "aa-empty-msg";
-		emptyMsg.hidden = true;
-		scroll.appendChild(emptyMsg);
+		this.renderAllRows();
 
 		this.on("aa-all", () => this.setAll(true));
 		this.on("aa-none", () => this.setAll(false));
@@ -178,16 +170,63 @@ var AutoAttachResults = {
 		this.on("aa-cancel", () => this.cancel());
 		this.on("aa-ok", () => this.accept());
 
+		// Inspector controls
+		this.on("aa-insp-back", () => this.closeInspector());
+		this.on("aa-insp-prev", () => this.stepInspector(-1));
+		this.on("aa-insp-next", () => this.stepInspector(1));
+		this.on("aa-insp-next-review", () => this.stepInspectorFlagged());
+		this.on("aa-insp-toggle", () => {
+			const r = this.rows[this.inspectedIndex];
+			if (r && !r.readOnly) {
+				r.checked = !r.checked;
+				this.syncBoxes();
+				this.renderInspector();
+			}
+		});
+		this.on("aa-insp-open-pdf", () => {
+			const r = this.rows[this.inspectedIndex];
+			const p = r && r.detail && r.detail.filePath;
+			if (p && this.args.actions && this.args.actions.openFile) {
+				this.args.actions.openFile(p);
+			}
+		});
+		this.on("aa-insp-reveal", () => {
+			const r = this.rows[this.inspectedIndex];
+			const p = r && r.detail && r.detail.filePath;
+			if (p && this.args.actions && this.args.actions.revealFile) {
+				this.args.actions.revealFile(p);
+			}
+		});
+		this.on("aa-insp-select-item", () => {
+			const r = this.rows[this.inspectedIndex];
+			const id = r && r.detail && r.detail.itemID;
+			if (id && this.args.actions && this.args.actions.selectItem) {
+				this.args.actions.selectItem(id);
+			}
+		});
+
 		window.addEventListener("keydown", (e) => {
 			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+				if (this.inspectorOpen) this.closeInspector();
 				if (searchInput) {
 					e.preventDefault();
 					searchInput.focus();
 					searchInput.select();
 				}
 			}
+			else if (this.inspectorOpen && e.key === "ArrowLeft" && !e.altKey) {
+				e.preventDefault();
+				this.stepInspector(-1);
+			}
+			else if (this.inspectorOpen && e.key === "ArrowRight" && !e.altKey) {
+				e.preventDefault();
+				this.stepInspector(1);
+			}
 			else if (e.key === "Escape") {
-				if (searchInput && searchInput.value) {
+				if (this.inspectorOpen) {
+					this.closeInspector();
+				}
+				else if (searchInput && searchInput.value) {
 					searchInput.value = "";
 					this.searchQuery = "";
 					this.applyFilter();
@@ -203,6 +242,18 @@ var AutoAttachResults = {
 
 		this.updateButton();
 		this.log(`rendered ${rows.length} rows`);
+	},
+
+	renderAllRows() {
+		const scroll = document.getElementById("aa-scroll");
+		scroll.textContent = "";
+		this.rows.forEach((row, i) => scroll.appendChild(this.buildRow(row, i)));
+
+		const emptyMsg = this.el("div", "aa-empty", "No rows match the current filter.");
+		emptyMsg.id = "aa-empty-msg";
+		emptyMsg.hidden = true;
+		scroll.appendChild(emptyMsg);
+		this.applyFilter();
 	},
 
 	showNetworkUse() {
@@ -282,6 +333,16 @@ var AutoAttachResults = {
 
 		div.appendChild(this.side(row.left));
 		div.appendChild(this.side(row.right));
+
+		const inspBtn = this.el("button", "aa-row-inspect", "Inspect ▸");
+		inspBtn.type = "button";
+		inspBtn.title = "Open side-by-side Further Review for this row";
+		inspBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.openInspector(i);
+		});
+		div.appendChild(inspBtn);
+
 		return div;
 	},
 
@@ -311,6 +372,228 @@ var AutoAttachResults = {
 		}
 		return box;
 	},
+
+	// ------------------------------------------ Further Review Inspector ---
+
+	openInspector(index) {
+		if (!this.rows.length) return;
+		this.inspectedIndex = Math.max(0, Math.min(this.rows.length - 1, index));
+		this.inspectorOpen = true;
+		document.getElementById("aa-list-view").hidden = true;
+		document.getElementById("aa-inspector").hidden = false;
+		const btn = document.getElementById("aa-open-inspector");
+		if (btn) btn.textContent = "← Table View";
+		this.renderInspector();
+	},
+
+	closeInspector() {
+		this.inspectorOpen = false;
+		document.getElementById("aa-inspector").hidden = true;
+		document.getElementById("aa-list-view").hidden = false;
+		const btn = document.getElementById("aa-open-inspector");
+		if (btn) {
+			const flaggedTotal = this.rows.filter(r => !r.auto || r.ambiguous || r.readOnly).length;
+			btn.textContent = flaggedTotal > 0
+				? `Further Review (${flaggedTotal} flagged) ▸`
+				: "Further Review ▸";
+		}
+	},
+
+	stepInspector(delta) {
+		const n = this.rows.length;
+		if (!n) return;
+		this.inspectedIndex = (this.inspectedIndex + delta + n) % n;
+		this.renderInspector();
+	},
+
+	stepInspectorFlagged() {
+		const n = this.rows.length;
+		for (let offset = 1; offset <= n; offset++) {
+			const idx = (this.inspectedIndex + offset) % n;
+			const r = this.rows[idx];
+			if (!r.auto || r.ambiguous || r.readOnly) {
+				this.inspectedIndex = idx;
+				this.renderInspector();
+				return;
+			}
+		}
+	},
+
+	addKV(grid, key, val) {
+		if (!val) return;
+		grid.appendChild(this.el("div", "aa-insp-k", key));
+		grid.appendChild(this.el("div", "aa-insp-v", String(val)));
+	},
+
+	renderInspector() {
+		const row = this.rows[this.inspectedIndex];
+		if (!row) return;
+		const d = row.detail || {};
+
+		document.getElementById("aa-insp-pos").textContent =
+			`Row ${this.inspectedIndex + 1} of ${this.rows.length}`;
+
+		const hasFlagged = this.rows.some(r => !r.auto || r.ambiguous || r.readOnly);
+		document.getElementById("aa-insp-next-review").hidden = !hasFlagged;
+
+		const openPdfBtn = document.getElementById("aa-insp-open-pdf");
+		const revealBtn = document.getElementById("aa-insp-reveal");
+		const selectBtn = document.getElementById("aa-insp-select-item");
+		openPdfBtn.hidden = !d.filePath;
+		revealBtn.hidden = !d.filePath;
+		selectBtn.hidden = !d.itemID;
+
+		const toggleBtn = document.getElementById("aa-insp-toggle");
+		if (row.readOnly) {
+			toggleBtn.hidden = false;
+			toggleBtn.disabled = true;
+			toggleBtn.className = "";
+			toggleBtn.textContent = "Reported Only (Not Actionable)";
+		}
+		else {
+			toggleBtn.hidden = false;
+			toggleBtn.disabled = false;
+			toggleBtn.className = row.checked ? "approved" : "skipped";
+			toggleBtn.textContent = row.checked
+				? "✓ Approved (Will Apply) — Click to Untick"
+				: "⚠ Unticked (Skipped) — Click to Approve";
+		}
+
+		// Left Card: Source / PDF Evidence
+		const left = document.getElementById("aa-insp-left");
+		left.textContent = "";
+		left.appendChild(this.el("div", "aa-insp-heading",
+			(this.spec.columns && this.spec.columns.left) || "Source / Evidence"));
+		left.appendChild(this.el("div", "aa-insp-title",
+			(row.left && row.left.name) || ""));
+
+		if (row.left && row.left.warn) {
+			const warnText = String(row.left.warn).startsWith("⚠")
+				? row.left.warn : "⚠ " + row.left.warn;
+			left.appendChild(this.el("div", "aa-warn", warnText));
+		}
+
+		const leftKV = this.el("div", "aa-insp-kv");
+		if (typeof row.score === "number") {
+			this.addKV(leftKV, "Confidence",
+				`${Math.round(row.score * 100)}% (${row.score.toFixed(2)})`
+				+ (typeof row.margin === "number" ? ` · Margin +${row.margin.toFixed(2)}` : ""));
+		}
+		if (row.left && row.left.note) {
+			this.addKV(leftKV, "Evidence", row.left.note);
+		}
+		if (d.filePath) {
+			this.addKV(leftKV, "File Path", d.filePath);
+		}
+		if (d.pdfDOIs && d.pdfDOIs.length) {
+			this.addKV(leftKV, "DOIs in PDF", d.pdfDOIs.join("\n"));
+		}
+		if (d.pdfArxiv) {
+			this.addKV(leftKV, "arXiv in PDF", d.pdfArxiv);
+		}
+		if (d.pdfMetaTitle) {
+			this.addKV(leftKV, "PDF /Title", d.pdfMetaTitle);
+		}
+		if (d.pdfHeaderTitle && d.pdfHeaderTitle !== d.pdfMetaTitle) {
+			this.addKV(leftKV, "Page 1 Header", d.pdfHeaderTitle);
+		}
+		left.appendChild(leftKV);
+
+		if (d.currentValue) {
+			left.appendChild(this.el("div", "aa-insp-heading",
+				`Current ${d.fieldName || "Value"} in Zotero`));
+			left.appendChild(this.el("div", "aa-insp-text", d.currentValue));
+		}
+
+		if (d.pdfText) {
+			left.appendChild(this.el("div", "aa-insp-heading",
+				"Extracted PDF Text Preview (First Pages)"));
+			left.appendChild(this.el("div", "aa-insp-text", d.pdfText));
+		}
+
+		// Right Card: Target Zotero Item & Candidate Switcher / Proposed Fix
+		const right = document.getElementById("aa-insp-right");
+		right.textContent = "";
+		right.appendChild(this.el("div", "aa-insp-heading",
+			(this.spec.columns && this.spec.columns.right) || "Target Item / Proposed Action"));
+		right.appendChild(this.el("div", "aa-insp-title",
+			(row.right && row.right.name) || ""));
+
+		const rightKV = this.el("div", "aa-insp-kv");
+		if (d.itemAuthor || d.itemYear) {
+			this.addKV(rightKV, "Author / Year",
+				[d.itemAuthor, d.itemYear].filter(Boolean).join(" · "));
+		}
+		if (d.itemDOI) {
+			this.addKV(rightKV, "Item DOI", d.itemDOI);
+		}
+		if (d.itemKey) {
+			this.addKV(rightKV, "Zotero Key", d.itemKey);
+		}
+		if (row.right && row.right.note && !d.proposedValue) {
+			this.addKV(rightKV, "Details", row.right.note);
+		}
+		right.appendChild(rightKV);
+
+		if (d.proposedValue) {
+			right.appendChild(this.el("div", "aa-insp-heading",
+				`Proposed ${d.fieldName || "Value"}`));
+			right.appendChild(this.el("div", "aa-insp-text", d.proposedValue));
+		}
+
+		if (d.alternatives && d.alternatives.length > 0) {
+			right.appendChild(this.el("div", "aa-insp-heading",
+				`Candidate Zotero Items Scored Against This PDF (${d.alternatives.length})`));
+			const altList = this.el("div", "aa-alt-list");
+			for (const alt of d.alternatives) {
+				const isCurrent = alt.itemKey === d.itemKey;
+				const card = this.el("div", "aa-alt-item" + (isCurrent ? " current" : ""));
+				const info = this.el("div", "aa-alt-info");
+				info.appendChild(this.el("div", "aa-alt-name",
+					`${alt.score.toFixed(2)} — ${alt.itemTitle}`));
+				const metaBits = [
+					[alt.itemAuthor, alt.itemYear].filter(Boolean).join(" "),
+					alt.itemDOI ? `DOI: ${alt.itemDOI}` : "",
+					alt.reason,
+					alt.doiConflict ? `⚠ DOI conflict (${alt.doiConflict})` : "",
+				].filter(Boolean).join(" · ");
+				info.appendChild(this.el("div", "aa-alt-meta", metaBits));
+				card.appendChild(info);
+
+				if (isCurrent) {
+					const badge = this.el("span", "aa-score-pill", "Selected");
+					card.appendChild(badge);
+				}
+				else if (typeof d.reassign === "function") {
+					const useBtn = this.el("button", "", "Use This Item");
+					useBtn.type = "button";
+					useBtn.addEventListener("click", () => {
+						d.reassign(alt);
+						d.itemID = alt.itemID;
+						d.itemKey = alt.itemKey;
+						d.itemTitle = alt.itemTitle;
+						d.itemAuthor = alt.itemAuthor;
+						d.itemYear = alt.itemYear;
+						d.itemDOI = alt.itemDOI;
+						row.score = alt.score;
+						row.left.note = alt.reason;
+						row.left.warn = alt.doiConflict
+							? `DOI conflict — PDF states ${alt.doiConflict}, item has ${alt.itemDOI || "another DOI"}`
+							: "";
+						row.right.name = alt.itemTitle;
+						row.right.note = [alt.itemAuthor, alt.itemYear].filter(Boolean).join(" ");
+						this.renderAllRows();
+						this.renderInspector();
+					});
+					card.appendChild(useBtn);
+				}
+				altList.appendChild(card);
+			}
+			right.appendChild(altList);
+		}
+	},
+
+	// -------------------------------------------------- Filtering & Bulk ---
 
 	rowMatchesFilter(row, domRow) {
 		if (this.activeFilter === "auto" && (!row.auto || row.readOnly)) return false;

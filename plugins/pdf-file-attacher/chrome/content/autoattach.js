@@ -1236,13 +1236,31 @@ Zotero.AutoAttach = {
 			rows,
 			network: network || null,
 			accepted: null,
+			actions: {
+				openFile: (path) => {
+					try { if (path) Zotero.launchFile(path); }
+					catch (e) { Zotero.debug("AutoAttach: openFile failed - " + e); }
+				},
+				revealFile: (path) => {
+					try { if (path) Zotero.File.reveal(path); }
+					catch (e) { Zotero.debug("AutoAttach: revealFile failed - " + e); }
+				},
+				selectItem: (itemID) => {
+					try {
+						if (itemID && window && window.ZoteroPane) {
+							window.ZoteroPane.selectItem(itemID);
+						}
+					}
+					catch (e) { Zotero.debug("AutoAttach: selectItem failed - " + e); }
+				},
+			},
 		};
 		// Sized against the actual screen: a fixed height taller than the
 		// available area pushes the button row off the bottom edge.
 		const screenH = window.screen?.availHeight || 900;
 		const screenW = window.screen?.availWidth || 1280;
-		const w = Math.max(760, Math.min(1040, screenW - 100));
-		const h = Math.max(480, Math.min(720, screenH - 100));
+		const w = Math.max(820, Math.min(1120, screenW - 80));
+		const h = Math.max(520, Math.min(760, screenH - 80));
 
 		window.openDialog(
 			"chrome://autoattach/content/results.xhtml",
@@ -1339,29 +1357,82 @@ Zotero.AutoAttach = {
 				columns: { left: "File", right: "Item" },
 				legend: "needs a look",
 			},
-			rows: plan.map((r, i) => ({
-				ref: i,
-				checked: r.checked,
-				auto: r.auto,
-				ambiguous: r.ambiguous,
-				score: r.score,
-				margin: r.margin,
-				left: {
-					name: r.filename,
-					note: r.reason,
-					warn: r.doiConflict
-						? `DOI conflict — PDF states ${r.doiConflict}, item has ${r.itemDOI || "another DOI"}`
-						: r.ambiguous
-							? (r.rivalTitle
-								? "Close call — also matches: " + r.rivalTitle
-								: "Close call — another candidate scored almost the same")
-							: "",
-				},
-				right: {
-					name: r.itemTitle,
-					note: [r.itemAuthor, r.itemYear].filter(Boolean).join(" "),
-				},
-			})),
+			rows: plan.map((r, i) => {
+				const sig = sigs[r.fileIndex] || {};
+				// Gather top candidate items for this file so the user can inspect
+				// runner-ups or reassign the target item in Further Review.
+				const alts = [];
+				for (let j = 0; j < candidates.length; j++) {
+					const c = candidates[j];
+					const sc = this.scorePair(sig, c);
+					if (sc.score > 0) {
+						alts.push({
+							itemID: c.id,
+							itemKey: c.key,
+							itemTitle: c.title,
+							itemAuthor: c.firstAuthor,
+							itemYear: c.year,
+							itemDOI: c.doi || "",
+							score: Math.round(sc.score * 100) / 100,
+							reason: sc.reason,
+							doiConflict: sc.doiConflict || "",
+						});
+					}
+				}
+				alts.sort((a, b) => b.score - a.score);
+
+				return {
+					ref: i,
+					checked: r.checked,
+					auto: r.auto,
+					ambiguous: r.ambiguous,
+					score: r.score,
+					margin: r.margin,
+					left: {
+						name: r.filename,
+						note: r.reason,
+						warn: r.doiConflict
+							? `DOI conflict — PDF states ${r.doiConflict}, item has ${r.itemDOI || "another DOI"}`
+							: r.ambiguous
+								? (r.rivalTitle
+									? "Close call — also matches: " + r.rivalTitle
+									: "Close call — another candidate scored almost the same")
+								: "",
+					},
+					right: {
+						name: r.itemTitle,
+						note: [r.itemAuthor, r.itemYear].filter(Boolean).join(" "),
+					},
+					detail: {
+						kind: "match",
+						filePath: r.path,
+						filename: r.filename,
+						pdfMetaTitle: sig.metaTitle || "",
+						pdfHeaderTitle: sig._header || "",
+						pdfDOIs: (sig.dois || []).slice(0, 6).map(d => `${d.doi} (${d.where})`),
+						pdfArxiv: sig.arxiv || "",
+						pdfText: (sig.text || "").trim().slice(0, 3500),
+						itemID: r.itemID,
+						itemKey: r.itemKey,
+						itemTitle: r.itemTitle,
+						itemAuthor: r.itemAuthor,
+						itemYear: r.itemYear,
+						itemDOI: r.itemDOI || "",
+						alternatives: alts.slice(0, 5),
+						reassign(alt) {
+							r.itemID = alt.itemID;
+							r.itemKey = alt.itemKey;
+							r.itemTitle = alt.itemTitle;
+							r.itemAuthor = alt.itemAuthor;
+							r.itemYear = alt.itemYear;
+							r.itemDOI = alt.itemDOI;
+							r.score = alt.score;
+							r.reason = alt.reason;
+							r.doiConflict = alt.doiConflict || "";
+						},
+					},
+				};
+			}),
 		});
 
 		return accepted ? accepted.map(i => plan[i]) : null;

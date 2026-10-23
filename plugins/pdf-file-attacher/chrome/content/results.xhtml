@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Shared review dialog.
-
-  Every AutoAttach command ends here: a scored list, evidence for each row, and
-  nothing written until the user presses the primary button. The document is
-  deliberately generic - the caller supplies a `spec` (title, verb, column
-  headings, legend wording) and generic rows, so a new command needs no new
-  markup. See AutoAttach.present().
+  Shared review dialog with Further Review Deep Inspector.
 
   HTML-rooted, matching Zotero's own citationDialog.xhtml rather than the older
   XUL dialogs. Plain HTML has no XUL binding dependency.
@@ -15,8 +9,222 @@
 <head>
 	<title>AutoAttach</title>
 	<link rel="stylesheet" href="chrome://global/skin/global.css"/>
-	<link rel="stylesheet" href="chrome://autoattach/content/results.css"/>
-	<script src="chrome://autoattach/content/results.js"/>
+	<link rel="stylesheet" href="chrome://autoattach/content/results.css?v=1.3.1"/>
+	<style>
+		/* Critical layout rules inlined so Zotero's chrome CSS cache can never
+		   apply a 4-column grid from an earlier version to the 5-column row. */
+		[hidden] { display: none !important; }
+		#aa-head-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+		}
+		#aa-head-right {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-shrink: 0;
+		}
+		.aa-inspect-mode-btn {
+			font-weight: 600;
+			padding: 5px 12px;
+			border-radius: 6px;
+			background: rgba(47, 127, 191, .18);
+			border: 1px solid rgba(47, 127, 191, .55);
+			cursor: pointer;
+			white-space: nowrap;
+		}
+		.aa-inspect-mode-btn:hover {
+			background: rgba(47, 127, 191, .28);
+			border-color: rgba(47, 127, 191, .85);
+		}
+		#aa-list-view {
+			flex: 1 1 auto;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		#aa-cols {
+			display: grid !important;
+			grid-template-columns: 26px 64px 1fr 1fr 82px !important;
+			gap: 12px;
+			padding: 0 12px;
+			align-items: center;
+		}
+		#aa-cols.no-score,
+		.aa-row.no-score {
+			grid-template-columns: 26px 1fr 1fr 82px !important;
+		}
+		.aa-col-action {
+			text-align: right;
+		}
+		.aa-row {
+			display: grid !important;
+			grid-template-columns: 26px 64px 1fr 1fr 82px !important;
+			align-items: start;
+			gap: 12px;
+			padding: 9px 12px;
+		}
+		.aa-row-inspect {
+			justify-self: end;
+			align-self: center;
+			padding: 4px 10px;
+			font-size: 11.5px;
+			font-weight: 600;
+			border-radius: 999px;
+			white-space: nowrap;
+			background: rgba(47, 127, 191, .14);
+			border: 1px solid rgba(47, 127, 191, .45);
+			color: CanvasText;
+			cursor: pointer;
+		}
+		.aa-row-inspect:hover {
+			background: rgba(47, 127, 191, .26);
+			border-color: rgba(47, 127, 191, .8);
+		}
+		#aa-inspector {
+			flex: 1 1 auto;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		#aa-insp-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+			padding: 8px 12px;
+			border-radius: 8px;
+			background: Field;
+			border: 1px solid rgba(128, 128, 128, .3);
+		}
+		#aa-insp-nav,
+		#aa-insp-decision {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		#aa-insp-pos {
+			font-weight: 700;
+			font-size: 12px;
+			padding: 0 6px;
+			font-variant-numeric: tabular-nums;
+		}
+		#aa-insp-toggle.approved {
+			background: rgba(34, 160, 90, .2);
+			border-color: rgba(34, 160, 90, .6);
+			font-weight: 700;
+		}
+		#aa-insp-toggle.skipped {
+			background: rgba(225, 145, 25, .18);
+			border-color: rgba(225, 145, 25, .6);
+			font-weight: 600;
+		}
+		#aa-insp-grid {
+			flex: 1 1 auto;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 12px;
+		}
+		.aa-insp-card {
+			min-height: 0;
+			overflow-y: auto;
+			padding: 12px 14px;
+			border-radius: 8px;
+			background: Field;
+			color: FieldText;
+			border: 1px solid rgba(128, 128, 128, .32);
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.aa-insp-heading {
+			font-size: 11px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: .05em;
+			opacity: .6;
+			border-bottom: 1px solid rgba(128, 128, 128, .2);
+			padding-bottom: 5px;
+		}
+		.aa-insp-title {
+			font-size: 14px;
+			font-weight: 700;
+			line-height: 1.35;
+			overflow-wrap: anywhere;
+			user-select: text;
+		}
+		.aa-insp-kv {
+			display: grid;
+			grid-template-columns: 110px 1fr;
+			gap: 5px 10px;
+			font-size: 12px;
+		}
+		.aa-insp-k {
+			opacity: .65;
+			font-weight: 600;
+		}
+		.aa-insp-v {
+			overflow-wrap: anywhere;
+			user-select: text;
+		}
+		.aa-insp-text {
+			flex: 1 1 auto;
+			min-height: 120px;
+			max-height: 240px;
+			overflow-y: auto;
+			padding: 8px 10px;
+			border-radius: 6px;
+			background: rgba(128, 128, 128, .08);
+			border: 1px solid rgba(128, 128, 128, .24);
+			font-family: Consolas, ui-monospace, monospace;
+			font-size: 11.5px;
+			line-height: 1.45;
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+			user-select: text;
+		}
+		.aa-alt-list {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.aa-alt-item {
+			display: flex;
+			align-items: flex-start;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 7px 9px;
+			border-radius: 6px;
+			background: rgba(128, 128, 128, .07);
+			border: 1px solid rgba(128, 128, 128, .22);
+		}
+		.aa-alt-item.current {
+			background: rgba(34, 160, 90, .1);
+			border-color: rgba(34, 160, 90, .45);
+		}
+		.aa-alt-info {
+			min-width: 0;
+			flex: 1;
+		}
+		.aa-alt-name {
+			font-weight: 600;
+			font-size: 12px;
+			line-height: 1.3;
+		}
+		.aa-alt-meta {
+			font-size: 11px;
+			opacity: .72;
+			margin-top: 2px;
+		}
+	</style>
+	<script src="chrome://autoattach/content/results.js?v=1.3.1"/>
 </head>
 
 <body>
@@ -29,63 +237,91 @@
 					<div id="aa-sub"></div>
 				</div>
 			</div>
-			<!--
-			  Shown only when the run that produced this plan made network requests.
-			  The dialog adds .on and fills in the sources and count; a run that
-			  stayed local never displays it, so its presence is meaningful.
-			-->
-			<span id="aa-online">
-				<img src="chrome://autoattach/content/globe.svg" alt=""/>
-				<b>Online</b>
-				<span class="aa-sources"></span>
-			</span>
+			<div id="aa-head-right">
+				<span id="aa-online">
+					<img src="chrome://autoattach/content/globe.svg" alt=""/>
+					<b>Online</b>
+					<span class="aa-sources"></span>
+				</span>
+				<button type="button" id="aa-open-inspector" class="aa-inspect-mode-btn">
+					Further Review ▸
+				</button>
+			</div>
 		</div>
 
 		<div id="aa-notes"></div>
 	</header>
 
-	<div id="aa-toolbar">
-		<div id="aa-tabs" role="tablist">
-			<button type="button" class="aa-tab active" id="aa-tab-all" data-filter="all">
-				All <span class="aa-tab-badge" id="aa-badge-all">0</span>
-			</button>
-			<button type="button" class="aa-tab" id="aa-tab-auto" data-filter="auto">
-				<span class="aa-dot aa-dot-auto"></span>High confidence <span class="aa-tab-badge" id="aa-badge-auto">0</span>
-			</button>
-			<button type="button" class="aa-tab" id="aa-tab-review" data-filter="review">
-				<span class="aa-dot aa-dot-review"></span>Needs review <span class="aa-tab-badge" id="aa-badge-review">0</span>
-			</button>
-			<button type="button" class="aa-tab" id="aa-tab-readonly" data-filter="readonly" hidden="hidden">
-				<span class="aa-dot aa-dot-readonly"></span>Reported only <span class="aa-tab-badge" id="aa-badge-readonly">0</span>
-			</button>
+	<!-- ======================= TABLE VIEW ======================= -->
+	<div id="aa-list-view">
+		<div id="aa-toolbar">
+			<div id="aa-tabs" role="tablist">
+				<button type="button" class="aa-tab active" id="aa-tab-all" data-filter="all">
+					All <span class="aa-tab-badge" id="aa-badge-all">0</span>
+				</button>
+				<button type="button" class="aa-tab" id="aa-tab-auto" data-filter="auto">
+					<span class="aa-dot aa-dot-auto"></span>High confidence <span class="aa-tab-badge" id="aa-badge-auto">0</span>
+				</button>
+				<button type="button" class="aa-tab" id="aa-tab-review" data-filter="review">
+					<span class="aa-dot aa-dot-review"></span>Needs review <span class="aa-tab-badge" id="aa-badge-review">0</span>
+				</button>
+				<button type="button" class="aa-tab" id="aa-tab-readonly" data-filter="readonly" hidden="hidden">
+					<span class="aa-dot aa-dot-readonly"></span>Reported only <span class="aa-tab-badge" id="aa-badge-readonly">0</span>
+				</button>
+			</div>
+
+			<div id="aa-tools">
+				<div id="aa-search-wrap">
+					<input type="search" id="aa-search" placeholder="Filter by title, author, DOI, or filename… (Ctrl+F)"/>
+				</div>
+				<div id="aa-bulk">
+					<button type="button" id="aa-all">Select all</button>
+					<button type="button" id="aa-none">Select none</button>
+					<button type="button" id="aa-auto">High confidence only</button>
+				</div>
+				<span id="aa-legend"><span class="aa-swatch"></span><span>needs a look</span></span>
+			</div>
 		</div>
 
-		<div id="aa-tools">
-			<div id="aa-search-wrap">
-				<input type="search" id="aa-search" placeholder="Filter by title, author, DOI, or filename… (Ctrl+F)"/>
+		<div id="aa-cols">
+			<span class="aa-col-pad"></span>
+			<span id="aa-col-score">Score</span>
+			<span id="aa-col-left"></span>
+			<span id="aa-col-right"></span>
+			<span class="aa-col-action">Inspect</span>
+		</div>
+
+		<div id="aa-scroll"></div>
+	</div>
+
+	<!-- =================== FURTHER REVIEW INSPECTOR =================== -->
+	<div id="aa-inspector" hidden="hidden">
+		<div id="aa-insp-bar">
+			<div id="aa-insp-nav">
+				<button type="button" id="aa-insp-back">← Back to List</button>
+				<span id="aa-insp-pos">Row 1 of 1</span>
+				<button type="button" id="aa-insp-prev" title="Previous row (←)">← Prev</button>
+				<button type="button" id="aa-insp-next" title="Next row (→)">Next →</button>
+				<button type="button" id="aa-insp-next-review" title="Jump to next row needing review">Next Flagged ⚠</button>
 			</div>
-			<div id="aa-bulk">
-				<button type="button" id="aa-all">Select all</button>
-				<button type="button" id="aa-none">Select none</button>
-				<button type="button" id="aa-auto">High confidence only</button>
+			<div id="aa-insp-decision">
+				<button type="button" id="aa-insp-open-pdf" hidden="hidden">Open PDF</button>
+				<button type="button" id="aa-insp-reveal" hidden="hidden">Show in Folder</button>
+				<button type="button" id="aa-insp-select-item" hidden="hidden">Highlight in Zotero</button>
+				<button type="button" id="aa-insp-toggle"></button>
 			</div>
-			<span id="aa-legend"><span class="aa-swatch"></span><span>needs a look</span></span>
+		</div>
+
+		<div id="aa-insp-grid">
+			<div class="aa-insp-card" id="aa-insp-left"></div>
+			<div class="aa-insp-card" id="aa-insp-right"></div>
 		</div>
 	</div>
-
-	<div id="aa-cols">
-		<span class="aa-col-pad"></span>
-		<span id="aa-col-score">Score</span>
-		<span id="aa-col-left"></span>
-		<span id="aa-col-right"></span>
-	</div>
-
-	<div id="aa-scroll"></div>
 
 	<footer id="aa-foot">
 		<div id="aa-foot-left">
 			<span id="aa-count"></span>
-			<span id="aa-shortcuts">Click row to toggle · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> confirm · <kbd>Esc</kbd> cancel</span>
+			<span id="aa-shortcuts">Click row to toggle · <b>Inspect ▸</b> for deep review · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> confirm</span>
 		</div>
 		<div id="aa-foot-actions">
 			<button type="button" id="aa-cancel">Cancel</button>

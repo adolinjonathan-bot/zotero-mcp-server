@@ -1,4 +1,4 @@
-/* AutoAttach - Zotero 7 bootstrapped plugin entry point */
+/* AutoAttach - Zotero 7–10 bootstrapped plugin entry point */
 
 var chromeHandle;
 
@@ -6,10 +6,22 @@ function log(msg) {
 	Zotero.debug("AutoAttach: " + msg);
 }
 
-function install() {}
+function flushCaches() {
+	try {
+		Services.obs.notifyObservers(null, "startupcache-invalidate");
+		Services.obs.notifyObservers(null, "chrome-flush-caches");
+	}
+	catch (e) { /* ignore */ }
+}
+
+function install() {
+	flushCaches();
+}
 
 async function startup({ id, version, rootURI }, reason) {
 	await Zotero.initializationPromise;
+
+	flushCaches();
 
 	const aomStartup = Components
 		.classes["@mozilla.org/addons/addon-manager-startup;1"]
@@ -34,13 +46,18 @@ async function startup({ id, version, rootURI }, reason) {
 	Zotero.AutoAttach.init({ id, version, rootURI });
 	Zotero.AutoAttach.addToAllWindows();
 
-	Zotero.PreferencePanes.register({
-		pluginID: "autoattach@adolinjonathan-bot.github.io",
-		src: rootURI + "chrome/content/preferences.xhtml",
-		scripts: [rootURI + "chrome/content/preferences.js"],
-		label: "AutoAttach",
-		image: rootURI + "chrome/content/icon.svg",
-	});
+	try {
+		Zotero.PreferencePanes.register({
+			pluginID: "autoattach@adolinjonathan-bot.github.io",
+			src: rootURI + "chrome/content/preferences.xhtml",
+			scripts: [rootURI + "chrome/content/preferences.js"],
+			label: "AutoAttach",
+			image: rootURI + "chrome/content/icon.svg",
+		});
+	}
+	catch (e) {
+		log("preference pane registration skipped on reload: " + e);
+	}
 
 	log("started " + version);
 }
@@ -58,7 +75,10 @@ function shutdown() {
 	delete Zotero.AutoAttach;
 	chromeHandle?.destruct();
 	chromeHandle = null;
+	flushCaches();
 	log("shut down");
 }
 
-function uninstall() {}
+function uninstall() {
+	flushCaches();
+}

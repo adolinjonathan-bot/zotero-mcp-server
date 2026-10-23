@@ -540,6 +540,10 @@ Zotero.AutoAttach.Verify = {
 						itemKey: item.key,
 						itemTitle: title,
 						itemAuthor: (item.getCreators()[0] || {}).lastName || "",
+						itemDOI: item.getField("DOI") || "",
+						filePath: path || "",
+						pdfText: (text || "").trim().slice(0, 3500),
+						currentValue: f.field ? (item.getField(f.field) || "") : (item.getField("abstractNote") || title),
 					}));
 				}
 			}
@@ -616,6 +620,19 @@ Zotero.AutoAttach.Verify = {
 				right: {
 					name: f.label,
 					note: f.detail,
+				},
+				detail: {
+					kind: "verify",
+					filePath: f.filePath || "",
+					pdfText: f.pdfText || "",
+					itemID: f.itemID,
+					itemKey: f.itemKey,
+					itemTitle: f.itemTitle,
+					itemAuthor: f.itemAuthor,
+					itemDOI: f.itemDOI || "",
+					fieldName: f.field || "abstractNote",
+					currentValue: f.currentValue || "",
+					proposedValue: f.value || "",
 				},
 			})),
 		});

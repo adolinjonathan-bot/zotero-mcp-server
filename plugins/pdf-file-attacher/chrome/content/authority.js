@@ -487,6 +487,17 @@ Zotero.AutoAttach.Authority = {
 				score: typeof f.score === "number" ? f.score : null,
 				left: { name: f.itemTitle || "(untitled)", note: f.itemAuthor },
 				right: { name: f.label, note: f.detail },
+				detail: {
+					kind: "authority",
+					itemID: f.itemID,
+					itemKey: f.itemKey,
+					itemTitle: f.itemTitle,
+					itemAuthor: f.itemAuthor,
+					itemDOI: f.doi || "",
+					fieldName: f.field || "abstractNote",
+					currentValue: f.abstract || "",
+					proposedValue: f.value || "",
+				},
 			})),
 		});
 

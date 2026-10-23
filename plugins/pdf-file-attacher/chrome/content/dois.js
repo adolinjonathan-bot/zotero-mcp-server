@@ -505,6 +505,18 @@ Zotero.AutoAttach.DOIs = {
 					note: [f.firstAuthor, f.year].filter(Boolean).join(" "),
 				},
 				right: { name: f.label, note: f.detail },
+				detail: {
+					kind: "dois",
+					itemID: f.itemID,
+					itemKey: f.itemKey,
+					itemTitle: f.itemTitle,
+					itemAuthor: f.firstAuthor,
+					itemYear: f.year,
+					fieldName: "DOI",
+					currentValue: "(none)",
+					proposedValue: f.value || "",
+					candidateTitle: f.candidateTitle || "",
+				},
 			})),
 		});
 
